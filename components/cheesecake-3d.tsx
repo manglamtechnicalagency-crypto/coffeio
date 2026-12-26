@@ -153,10 +153,10 @@ function makeCreamPBR() {
   const hctx = hc.getContext('2d')!
 
   const g = ctx.createLinearGradient(0, 0, 0, size)
-  g.addColorStop(0.0, '#f2d39b')
-  g.addColorStop(0.28, '#fcecc4')
-  g.addColorStop(0.75, '#fff3d4')
-  g.addColorStop(1.0, '#f0d8a5')
+  g.addColorStop(0.0, '#e5bc78')
+  g.addColorStop(0.28, '#f5dea6')
+  g.addColorStop(0.75, '#fae8ba')
+  g.addColorStop(1.0, '#e7c688')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, size, size)
 
@@ -206,10 +206,10 @@ function makeCaramelPBR() {
   const hctx = hc.getContext('2d')!
 
   const g = ctx.createLinearGradient(0, 0, size, size)
-  g.addColorStop(0.0, '#c96f1b')
-  g.addColorStop(0.45, '#b05510')
-  g.addColorStop(0.85, '#c46818')
-  g.addColorStop(1.0, '#8f3f08')
+  g.addColorStop(0.0, '#b85c10')
+  g.addColorStop(0.45, '#994208')
+  g.addColorStop(0.85, '#b0550e')
+  g.addColorStop(1.0, '#7c3204')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, size, size)
 
@@ -569,7 +569,7 @@ export function Cheesecake3D() {
     const WEDGE_ANGLE = Math.PI * 0.36 // ~65° classic cheesecake slice
 
     // 1. Spiced Biscuit Crumb Base
-    const crustLayer = addLayer(-0.62, -0.45)
+    const crustLayer = addLayer(-0.62, -0.38)
     const crustGeo = buildWedgeGeometry(WEDGE_R, WEDGE_ANGLE, 0.34, 0.04, 0.03, 0.055, false)
     const crustMat = new THREE.MeshPhysicalMaterial({
       map: crustPBR.map,
@@ -585,7 +585,7 @@ export function Cheesecake3D() {
     crustLayer.add(crustMesh)
 
     // 140 instanced rough crumbs along the base edges
-    const crumbGeo = new THREE.DodecahedronGeometry(0.055, 0)
+    const crumbGeo = new THREE.DodecahedronGeometry(0.04, 0)
     const crumbMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       roughness: 0.9,
@@ -597,7 +597,7 @@ export function Cheesecake3D() {
     const dummy = new THREE.Object3D()
     const col = new THREE.Color()
     const rng = createRng(808)
-    const crumbPalette = ['#8c4412', '#a85a1c', '#c97a2c', '#6c3008', '#d98f3a']
+    const crumbPalette = ['#7d3a0e', '#994e16', '#b86822', '#612a07', '#c4782e']
     for (let i = 0; i < 140; i++) {
       const side = rng()
       let x = 0
@@ -631,14 +631,16 @@ export function Cheesecake3D() {
     const creamLayer = addLayer(-0.24, -0.05)
     const creamGeo = buildWedgeGeometry(WEDGE_R - 0.01, WEDGE_ANGLE, 0.74, 0.03, 0.03, 0.012, false)
     const creamMat = new THREE.MeshPhysicalMaterial({
+      color: '#ffecc2',
       map: creamPBR.map,
       normalMap: creamPBR.normalMap,
-      normalScale: new THREE.Vector2(0.32, 0.32),
-      roughness: 0.72,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.82,
       metalness: 0.0,
-      sheen: 0.28,
-      sheenColor: new THREE.Color('#fff9e8'),
-      sheenRoughness: 0.65,
+      envMapIntensity: 0.42,
+      sheen: 0.14,
+      sheenColor: new THREE.Color('#fff1ce'),
+      sheenRoughness: 0.72,
     })
     const creamMesh = new THREE.Mesh(creamGeo, creamMat)
     creamMesh.castShadow = true
@@ -647,16 +649,18 @@ export function Cheesecake3D() {
     disposables.push(creamGeo, creamMat)
 
     // 3. Glossy Swirled Biscoff Caramel Glaze Top
-    const caramelLayer = addLayer(0.51, 0.34)
+    const caramelLayer = addLayer(0.51, 0.25)
     const caramelGeo = buildWedgeGeometry(WEDGE_R + 0.035, WEDGE_ANGLE, 0.12, 0.045, 0.04, 0.01, true)
     const caramelMat = new THREE.MeshPhysicalMaterial({
+      color: '#d97a26',
       map: caramelPBR.map,
       normalMap: caramelPBR.normalMap,
-      normalScale: new THREE.Vector2(0.65, 0.65),
-      roughness: 0.16,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughness: 0.24,
       metalness: 0.0,
-      clearcoat: 0.94,
-      clearcoatRoughness: 0.09,
+      envMapIntensity: 0.45,
+      clearcoat: 0.58,
+      clearcoatRoughness: 0.18,
     })
     const caramelMesh = new THREE.Mesh(caramelGeo, caramelMat)
     caramelMesh.castShadow = true
@@ -665,7 +669,7 @@ export function Cheesecake3D() {
     disposables.push(caramelGeo, caramelMat)
 
     // 4. Crushed Biscoff Crumble Mound (concentrated along back crust edge)
-    const crumbleLayer = addLayer(0.62, 0.7)
+    const crumbleLayer = addLayer(0.62, 0.5)
     const topCrumbMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       roughness: 0.88,
@@ -698,7 +702,7 @@ export function Cheesecake3D() {
     disposables.push(topCrumbMat)
 
     // 5. Standing Embossed Caramelised Biscuit
-    const biscuitLayer = addLayer(1.02, 1.05)
+    const biscuitLayer = addLayer(1.02, 0.72)
     const biscuitGeo = new RoundedBoxGeometry(1.52, 0.86, 0.14, 5, 0.035)
     const biscuitSideMat = new THREE.MeshStandardMaterial({
       color: '#9e4c14',
@@ -721,7 +725,7 @@ export function Cheesecake3D() {
       biscuitFaceMat,
     ])
     biscuitMesh.position.set(WEDGE_R * 0.34, 0.08, -0.05)
-    biscuitMesh.rotation.set(-0.22, -1.08, 0.36)
+    biscuitMesh.rotation.set(-0.18, 0.42, -0.26)
     biscuitMesh.castShadow = true
     biscuitMesh.receiveShadow = true
     biscuitLayer.add(biscuitMesh)
@@ -773,16 +777,16 @@ export function Cheesecake3D() {
         layer.group.position.y += (targetY - layer.group.position.y) * lerpT
       })
 
-      const targetScale = expFactor ? 0.8 : 1
+      const targetScale = expFactor ? 0.62 : 1
       const nextScale = root.scale.x + (targetScale - root.scale.x) * Math.min(1, dt * 7)
       root.scale.setScalar(nextScale)
-      const targetRootY = expFactor ? -0.18 : Math.sin(elapsed * 1.3 + 1.2) * 0.045
+      const targetRootY = expFactor ? -0.22 : Math.sin(elapsed * 1.3 + 1.2) * 0.045
 
       if (!reducedMotion && !dragging) {
         root.rotation.y += dt * 0.24
         root.position.y += (targetRootY - root.position.y) * Math.min(1, dt * 7)
       } else {
-        root.position.y += ((expFactor ? -0.18 : 0) - root.position.y) * Math.min(1, dt * 7)
+        root.position.y += ((expFactor ? -0.22 : 0) - root.position.y) * Math.min(1, dt * 7)
       }
 
       const shadowScale = expFactor ? 0.84 : 1 - Math.sin(elapsed * 1.3 + 1.2) * 0.03
