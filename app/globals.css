@@ -79,6 +79,7 @@ a,button{cursor:pointer;touch-action:manipulation}
 
 /* Opening pose and brewer. Coordinates inside the square follow the glass. */
 .intro,.ingredients{position:absolute;inset:0;pointer-events:none}
+.intro{clip-path:inset(var(--header) 0 0 0)}
 .brew-title{position:absolute;left:6vw;top:50%;translate:0 -50%;font:800 min(9.3vw,17svh)/.93 var(--display);letter-spacing:-.014em;font-variation-settings:"wdth" 85,"opsz" 36}
 .brew-title em{display:block;color:#894021;font:600 1.02em/.95 var(--font-script);letter-spacing:-.05em;transform:rotate(-5deg);margin:.03em 0 .08em}
 .lineup{position:absolute;top:50%;translate:0 -50%;right:5vw;width:25vw;pointer-events:auto;z-index:4}
@@ -126,7 +127,7 @@ a,button{cursor:pointer;touch-action:manipulation}
 .no-js .stage{position:relative;height:auto;min-height:100svh;overflow:visible}
 .no-js .header{background:var(--color-paper);box-shadow:0 1px #3220171a}
 .no-js .brew-art,.no-js .lineup,.no-js .pager,.no-js button.scroll-cue,.no-js .menu-tabs,.no-js .milk,.no-js #sips,.no-js .bean,.no-js .fruit{display:none}
-.no-js .intro{position:static;padding:calc(var(--header) + 32px) var(--gutter) 24px}
+.no-js .intro{position:static;padding:calc(var(--header) + 32px) var(--gutter) 24px;clip-path:none}
 .no-js .brew-title{position:static;translate:none;font-size:clamp(42px,8vw,96px);text-align:center}
 .no-js .brew-title em{display:inline-block}
 .no-js .drink{position:relative;min-height:70svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px var(--gutter)}
@@ -239,7 +240,7 @@ h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font
 }
 @media(max-aspect-ratio: 6/5), (max-width: 660px) and (min-height: 500px){
   .lineup{display:none}
-  .brew-title{width:100%;text-align:center;left:0;top:calc(var(--header) + 2svh);translate:none;font-size:min(16vw,8.35svh);line-height:.93;padding:0 10vw}
+  .brew-title{width:100%;text-align:center;left:0;top:calc(var(--header) + max(18px, 3.5svh));translate:none;font-size:min(16vw,8.35svh);line-height:.93;padding:0 10vw}
   .brew-title em{display:inline-block;font-size:.88em;margin:0 .04em 0 0}
   .roast{top:2%}
   .grind i:nth-child(3n){display:none}

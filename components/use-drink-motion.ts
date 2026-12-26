@@ -9,8 +9,8 @@ gsap.registerPlugin(useGSAP, ScrollTrigger)
 type Timeline = gsap.core.Timeline
 
 function brew(tl: Timeline, root: HTMLElement) {
-  tl.to('.brew-title', {opacity:0, yPercent:-18, duration:.11}, .075)
-    .to('.lineup', {autoAlpha:0, yPercent:-18, duration:.11}, .075)
+  tl.to('.brew-title', {opacity:0, yPercent:-6, duration:.085}, .055)
+    .to('.lineup', {autoAlpha:0, yPercent:-12, duration:.09}, .065)
     .to('.roast', {rotation:-14, duration:.09}, .06)
     .to('.half', {
       xPercent:i=>i?28:-28, rotation:i=>i?29:-29,
