@@ -31,9 +31,11 @@ export function Drinks() {
       announce(stops[index].title)
       return
     }
-    const root = track.current!
+    const root = track.current
+    const stage = root?.querySelector<HTMLElement>('.stage')
+    if (!root || !stage) return
     const top = window.scrollY + root.getBoundingClientRect().top
-    const distance = root.offsetHeight - root.querySelector<HTMLElement>('.stage')!.offsetHeight
+    const distance = Math.max(0, root.offsetHeight - stage.offsetHeight)
     window.scrollTo({top:top + distance * stops[index].at, behavior:'smooth'})
   }
 
@@ -45,7 +47,7 @@ export function Drinks() {
         <div className="lineup" role="group" aria-label="Jump to a drink" inert={current!==0}>
           {drinks.map((drink,i)=><button key={drink.id} onClick={()=>choose(i+1)}>
             <Image src={'/images/'+drink.id+'.webp'} width={1000} height={1000}
-              alt="" fetchPriority="low" draggable={false}/>
+              alt="" loading="eager" draggable={false}/>
             {drink.title} <ArrowUpRight aria-hidden size={19}/>
           </button>)}
         </div>
@@ -61,7 +63,7 @@ export function Drinks() {
           <div className="product">
             {drink.id!=='flat' && <div className="milk" aria-hidden="true"/>}
             <Image src={'/images/'+drink.id+'.webp'} alt={drink.alt} width={1000} height={1000}
-              loading={i===0?'eager':'lazy'} fetchPriority={i===0?'auto':'low'} draggable={false}/>
+              loading="eager" draggable={false}/>
             {drink.id==='flat' && <div className="foam" aria-hidden="true"/>}
           </div>
           <div className="note note-a">{drink.notes[0]}<InkArrow/></div>
@@ -81,14 +83,21 @@ export function Drinks() {
         )}
       </div>
       <div className="tray">
-        <a tabIndex={0} className="location" href="#visit"><MapPin size={18} aria-hidden/> JNV Colony, Bikaner</a>
+        <a className="location" href="#visit"><MapPin size={18} aria-hidden/> JNV Colony, Bikaner</a>
         <button className="scroll-cue" onClick={()=>{
-          if (current===last) window.location.hash='menu'
-          else choose(current+1)
+          if (current===last) {
+            document.getElementById('menu')?.scrollIntoView({behavior: reduced ? 'auto' : 'smooth'})
+          } else {
+            choose(current+1)
+          }
         }}>
-          <ArrowDown size={18} aria-hidden/>{current===0?'Scroll to brew':current===last?'View menu':'Next sip'}
+          <ArrowDown size={18} aria-hidden/>
+          {current===0 ? <>
+            <span className="label-long">Scroll to brew</span>
+            <span className="label-short">Brew</span>
+          </> : current===last ? 'View menu' : 'Next sip'}
         </button>
-        <a tabIndex={0} className="scroll-cue menu-cue" href="#menu"><ArrowDown size={18} aria-hidden/>View menu</a>
+        <a className="scroll-cue menu-cue" href="#menu"><ArrowDown size={18} aria-hidden/>View menu</a>
         <div className="pager" role="group" aria-label="Choose a scene"
           onKeyDown={event=>{
             if (event.key==='ArrowLeft' || event.key==='ArrowRight') {
@@ -96,12 +105,12 @@ export function Drinks() {
               choose(current+(event.key==='ArrowLeft'?-1:1))
             }
           }}>
-          <Button size="icon" variant="outline" aria-label="Previous drink" aria-disabled={current===first} onClick={()=>choose(current-1)}><ArrowLeft/></Button>
+          <Button size="icon" variant="outline" aria-label="Previous scene" aria-disabled={current===first} onClick={()=>choose(current-1)}><ArrowLeft aria-hidden/></Button>
           <div className="stops">
             {stops.map(({title},i)=><button key={title} aria-label={title} title={title}
               aria-current={current===i?'step':undefined} onClick={()=>choose(i)}/>)}
           </div>
-          <Button size="icon" aria-label="Next drink" aria-disabled={current===last} onClick={()=>choose(current+1)}><ArrowRight/></Button>
+          <Button size="icon" aria-label="Next scene" aria-disabled={current===last} onClick={()=>choose(current+1)}><ArrowRight aria-hidden/></Button>
         </div>
         <span className="sr-only" role="status" aria-atomic="true">{announcement}</span>
       </div>

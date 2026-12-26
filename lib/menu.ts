@@ -28,5 +28,5 @@ export const categories = [
   {name: 'Hot coffee', items: ['Flat White', 'Americano', 'Pistachio Latte', 'Coffeio Longar Classic', 'Chocolate Affogato']},
   {name: 'Cold drinks', items: ['Iced Latte', 'Iced Mocha', 'Iced Americano', 'Deconstructed Iced Coffee', 'Mango Matcha Latte']},
   {name: 'Food', items: ['Spicy Paneer Burger', 'Peri Peri Paneer Popcorns', 'Nachos Chips & Dips']},
-  {name: 'Desserts', items: ['Biscoff Cheesecake', 'Mango Cheese Cake', 'New York Baked Cheesecake', 'Fudge Brownie with Ice Cream']},
+  {name: 'Desserts', items: ['Biscoff Cheesecake', 'Mango Cheesecake', 'New York Baked Cheesecake', 'Fudge Brownie with Ice Cream']},
 ]

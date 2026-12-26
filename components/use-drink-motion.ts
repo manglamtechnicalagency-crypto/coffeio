@@ -9,7 +9,8 @@ gsap.registerPlugin(useGSAP, ScrollTrigger)
 type Timeline = gsap.core.Timeline
 
 function brew(tl: Timeline, root: HTMLElement) {
-  tl.to('.brew-title, .lineup', {autoAlpha:0, yPercent:-18, duration:.11}, .075)
+  tl.to('.brew-title', {opacity:0, yPercent:-18, duration:.11}, .075)
+    .to('.lineup', {autoAlpha:0, yPercent:-18, duration:.11}, .075)
     .to('.roast', {rotation:-14, duration:.09}, .06)
     .to('.half', {
       xPercent:i=>i?28:-28, rotation:i=>i?29:-29,
@@ -22,7 +23,8 @@ function brew(tl: Timeline, root: HTMLElement) {
   // Each grain falls through the back rim, then disappears behind the front glass.
   root.querySelectorAll<HTMLElement>('.grind i').forEach((grain,i)=>{
     const start = .062 + (i*17%47)*.002
-    const end = 66 - parseFloat(grain.style.top)
+    const topVal = Number(grain.dataset.top ?? 40)
+    const end = 66 - topVal
     tl.fromTo(grain, {y:'-6cqw',opacity:i%6===0?1:0}, {y:'0cqw',opacity:1,duration:.009}, start)
       .to(grain, {y:end+'cqw',x:(i%7-3)*.9+'cqw',rotation:i*53,
         duration:.036, ease:'power1.in'}, start+.009)
@@ -30,7 +32,10 @@ function brew(tl: Timeline, root: HTMLElement) {
   })
 
   // Spout and glass use the same square coordinate system, anchored at the top.
-  gsap.set(root.querySelector('.latte .product'), {transformOrigin:'50% 0%', scale:.55, yPercent:112})
+  const latteProduct = root.querySelector('.latte .product')
+  if (latteProduct) {
+    gsap.set(latteProduct, {transformOrigin:'50% 0%', scale:.55, yPercent:112})
+  }
   tl
     .to('.rig', {yPercent:-68, duration:.06, ease:'power1.inOut'}, .18)
     .to('.latte .product', {yPercent:44, duration:.06, ease:'power1.inOut'}, .18)
@@ -108,18 +113,18 @@ export function useDrinkMotion(
   announce:(name:string)=>void, setReduced:(value:boolean)=>void,
 ) {
   useGSAP(()=>{
-    const root = track.current!
-    const stage = root.querySelector<HTMLElement>('.stage')!
+    const root = track.current
+    const stage = root?.querySelector<HTMLElement>('.stage')
+    if (!root || !stage) return
     const media = gsap.matchMedia()
     media.add('(prefers-reduced-motion: reduce)',()=>{
       setReduced(true)
       select(1)
-      announce(stops[1].title)
     })
     media.add('(prefers-reduced-motion: no-preference)',()=>{
       setReduced(false)
-      let active = -1
-      let settled = -1
+      let active = 0
+      let settled = 0
       function sync({progress}:ScrollTrigger) {
         const index = stops.reduce((best,stop,i)=>
           Math.abs(stop.at-progress)<Math.abs(stops[best].at-progress)?i:best,0)
@@ -134,7 +139,7 @@ export function useDrinkMotion(
         }
       }
       const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{
-        trigger:root, start:'top top', end:()=>'+='+(root.offsetHeight-stage.offsetHeight),
+        trigger:root, start:'top top', end:()=>'+='+Math.max(0, root.offsetHeight-stage.offsetHeight),
         scrub:true, onUpdate:sync, onRefresh:sync,
       }})
       brew(tl,root)
@@ -144,7 +149,11 @@ export function useDrinkMotion(
       tl.to({}, {duration:1},0)
       let disposed=false
       const images=Array.from(root.querySelectorAll<HTMLImageElement>('img[loading=eager]'))
-      Promise.allSettled([document.fonts.ready,...images.map(img=>img.decode())])
+      const waits: Promise<unknown>[] = images.map(img =>
+        typeof img.decode === 'function' ? img.decode() : Promise.resolve()
+      )
+      if (document.fonts?.ready) waits.unshift(document.fonts.ready)
+      Promise.allSettled(waits)
         .then(()=>{if(!disposed) ScrollTrigger.refresh()})
       return ()=>{disposed=true}
     })

@@ -19,7 +19,7 @@ Serve the generated out/ folder with a static HTTP server. For example, with Pyt
 
     python -m http.server 4317 --bind 127.0.0.1 --directory out
 
-The original Coffeio-Preview.html is a snapshot of the supplied concept. Use the project or its export to review the updated site.
+Serve the generated `out/` folder with a static HTTP server or deploy it to Cloudflare Pages (`npx wrangler pages deploy out --project-name=coffeio`).
 
 ## Reviewing the interaction
 
@@ -47,7 +47,7 @@ The burger and cheesecake select the Food and Desserts tabs. Use Tab to reach th
 - public/images — replace product WebPs with square transparent cutouts under the same filenames. Keep the original scale and rim position. Recheck the pour at 25%, the foam mask at 64%, the ingredient arrows and the opening seam. Use a landscape photograph for table.webp. The mango and tea leaf are separate SVGs.
 - REFERENCES.md — image sources and decisions. The Codex brief is included alongside this file.
 
-The site is configured as a private concept with noindex metadata. Confirm the menu, imagery, logo and external links, and update metadata before a public launch. The concept does not include a backend, payment processing or an order form.
+The site is deployed at https://coffeio.pages.dev with search indexing enabled, security headers in `public/_headers`, `robots.txt`, `sitemap.xml`, web manifest, Open Graph metadata, and `CafeOrCoffeeShop` JSON-LD. It does not include a backend, payment processing or an order form.
 
 ## Browser review
 

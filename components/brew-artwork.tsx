@@ -2,12 +2,18 @@ import Image from 'next/image'
 
 // Both cutouts use the same photograph and the same contour in bean coordinates.
 const seam = '49% -15%, 50% 0, 49% 12%, 52% 24%, 48% 37%, 48% 49%, 52% 62%, 51% 73%, 53% 87%, 51% 100%, 51% 115%'
-const grounds = Array.from({length:48}, (_,i) => ({
-  left: 50 + Math.sin(i*27.4)*(2+i%8) + '%',
-  top: (i%6===0 ? 52 + i%13 : 37 + (i*11%17)) + '%',
-  width: .48 + (i*19%13)*.14 + '%',
-  rotate: i*137+'deg',
-}))
+const grounds = Array.from({length:48}, (_,i) => {
+  const topVal = i%6===0 ? 52 + i%13 : 37 + (i*11%17)
+  return {
+    topVal,
+    style: {
+      left: (50 + Math.sin(i*27.4)*(2+i%8)).toFixed(2) + '%',
+      top: topVal + '%',
+      width: (.48 + (i*19%13)*.14).toFixed(2) + '%',
+      rotate: i*137+'deg',
+    },
+  }
+})
 
 export function BrewArtwork(){
   return <div className="composition brew-art" aria-hidden="true">
@@ -24,7 +30,7 @@ export function BrewArtwork(){
       )}
     </div>
     <div className="grind">
-      {grounds.map((style,i)=><i key={i} style={style}/>)}
+      {grounds.map((g,i)=><i key={i} data-top={g.topVal} style={g.style}/>)}
     </div>
     <div className="brewer">
       <div className="stream"/>
