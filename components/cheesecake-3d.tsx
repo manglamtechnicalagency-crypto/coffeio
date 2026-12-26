@@ -771,25 +771,28 @@ export function Cheesecake3D() {
 
       elapsed += dt
       const expFactor = explodedRef.current ? 1 : 0
-      const lerpT = Math.min(1, dt * 8)
+      const lerpT = reducedMotion ? 1 : Math.min(1, dt * 8)
       layers.forEach((layer) => {
         const targetY = layer.baseY + layer.explodeOffset * expFactor
         layer.group.position.y += (targetY - layer.group.position.y) * lerpT
       })
 
       const targetScale = expFactor ? 0.62 : 1
-      const nextScale = root.scale.x + (targetScale - root.scale.x) * Math.min(1, dt * 7)
+      const scaleT = reducedMotion ? 1 : Math.min(1, dt * 7)
+      const nextScale = root.scale.x + (targetScale - root.scale.x) * scaleT
       root.scale.setScalar(nextScale)
       const targetRootY = expFactor ? -0.22 : Math.sin(elapsed * 1.3 + 1.2) * 0.045
 
       if (!reducedMotion && !dragging) {
         root.rotation.y += dt * 0.24
-        root.position.y += (targetRootY - root.position.y) * Math.min(1, dt * 7)
+        root.position.y += (targetRootY - root.position.y) * scaleT
       } else {
-        root.position.y += ((expFactor ? -0.22 : 0) - root.position.y) * Math.min(1, dt * 7)
+        root.position.y += ((expFactor ? -0.22 : 0) - root.position.y) * scaleT
       }
 
-      const shadowScale = expFactor ? 0.84 : 1 - Math.sin(elapsed * 1.3 + 1.2) * 0.03
+      const shadowScale = reducedMotion
+        ? expFactor ? 0.84 : 1
+        : expFactor ? 0.84 : 1 - Math.sin(elapsed * 1.3 + 1.2) * 0.03
       shadowMesh.scale.set(shadowScale, shadowScale, shadowScale)
 
       controls.update()

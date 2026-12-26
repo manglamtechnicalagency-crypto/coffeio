@@ -9,16 +9,16 @@ gsap.registerPlugin(useGSAP, ScrollTrigger)
 type Timeline = gsap.core.Timeline
 
 function brew(tl: Timeline, root: HTMLElement) {
-  tl.to('.brew-title', {opacity:0, yPercent:-6, duration:.085}, .055)
-    .to('.lineup', {autoAlpha:0, yPercent:-12, duration:.09}, .065)
-    .to('.roast', {rotation:-14, duration:.09}, .06)
+  tl.to('.brew-title', {opacity:0, yPercent:-6, duration:.085, ease:'power2.inOut'}, .055)
+    .to('.lineup', {autoAlpha:0, yPercent:-12, duration:.09, ease:'power2.inOut'}, .065)
+    .to('.roast', {rotation:-14, duration:.09, ease:'power2.inOut'}, .06)
     .to('.half', {
       xPercent:i=>i?28:-28, rotation:i=>i?29:-29,
-      yPercent:-6, duration:.115, ease:'power1.inOut',
+      yPercent:-6, duration:.115, ease:'power2.inOut',
     }, .06)
-    .to('.roast', {opacity:0, scale:.86, duration:.035}, .165)
-    .to('.brew-shadow', {scale:.6, opacity:0, duration:.04}, .16)
-    .to('.brew-fill', {y:0, duration:.096}, .104)
+    .to('.roast', {opacity:0, scale:.86, duration:.035, ease:'power2.in'}, .165)
+    .to('.brew-shadow', {scale:.6, opacity:0, duration:.04, ease:'power2.in'}, .16)
+    .to('.brew-fill', {y:0, duration:.096, ease:'power2.out'}, .104)
 
   // Each grain falls through the back rim, then disappears behind the front glass.
   root.querySelectorAll<HTMLElement>('.grind i').forEach((grain,i)=>{
@@ -27,7 +27,7 @@ function brew(tl: Timeline, root: HTMLElement) {
     const end = 66 - topVal
     tl.fromTo(grain, {y:'-6cqw',opacity:i%6===0?1:0}, {y:'0cqw',opacity:1,duration:.009}, start)
       .to(grain, {y:end+'cqw',x:(i%7-3)*.9+'cqw',rotation:i*53,
-        duration:.036, ease:'power1.in'}, start+.009)
+        duration:.036, ease:'power2.in'}, start+.009)
       .to(grain, {opacity:0,duration:.004}, start+.041)
   })
 
@@ -37,54 +37,61 @@ function brew(tl: Timeline, root: HTMLElement) {
     gsap.set(latteProduct, {transformOrigin:'50% 0%', scale:.55, yPercent:112})
   }
   tl
-    .to('.rig', {yPercent:-68, duration:.06, ease:'power1.inOut'}, .18)
-    .to('.latte .product', {yPercent:44, duration:.06, ease:'power1.inOut'}, .18)
-    .to('.latte .product', {opacity:1, duration:.011}, .226)
-    .to('.stream', {scaleY:1, duration:.015}, .221)
-    .to('.brew-fill', {y:245, duration:.042}, .219)
+    .to('.rig', {yPercent:-68, duration:.06, ease:'power2.inOut'}, .18)
+    .to('.latte .product', {yPercent:44, duration:.06, ease:'power2.inOut'}, .18)
+    .to('.latte .product', {opacity:1, duration:.012, ease:'power2.out'}, .225)
+    .to('.stream', {scaleY:1, duration:.015, ease:'power2.out'}, .221)
+    .to('.brew-fill', {y:245, duration:.042, ease:'power2.inOut'}, .219)
     .fromTo('.latte .product img', {maskPosition:'0% 0%'},
-      {maskPosition:'0% 100%', duration:.046}, .233)
-    .to('.latte .milk', {opacity:0, duration:.01}, .277)
-    .to('.stream', {scaleY:0, transformOrigin:'50% 100%',duration:.009}, .252)
-    .to('.rig', {yPercent:-78, scale:.55, transformOrigin:'50% 100%',opacity:0, duration:.024}, .258)
-    .to('.latte .product', {yPercent:0,scale:1,duration:.045,ease:'power1.inOut'}, .255)
+      {maskPosition:'0% 100%', duration:.046, ease:'power1.inOut'}, .233)
+    .to('.latte .milk', {opacity:0, duration:.012}, .277)
+    .to('.stream', {scaleY:0, transformOrigin:'50% 100%',duration:.009, ease:'power2.in'}, .252)
+    .to('.rig', {yPercent:-78, scale:.55, transformOrigin:'50% 100%',opacity:0, duration:.026, ease:'power2.in'}, .258)
+    .to('.latte .product', {yPercent:0,scale:1,duration:.046,ease:'power3.out'}, .255)
     .set('.latte .product',{transformOrigin:'50% 50%'},.31)
-    .to('#sips', {opacity:1, duration:.016}, .284)
-    .to('.latte .wash', {opacity:1, duration:.08}, .22)
-    .to('.bean', {opacity:1, duration:.03}, .263)
-    .fromTo('.bean img',{scale:.25,yPercent:90,rotation:-60},
-      {scale:1,yPercent:0,rotation:i=>[-32,53,17,26,61,-19][i],duration:.045},.255)
+    .to('#sips', {opacity:1, duration:.02, ease:'power2.out'}, .282)
+    .to('.latte .wash', {opacity:1, duration:.085, ease:'power2.inOut'}, .22)
+    .to('.bean', {opacity:1, duration:.03, ease:'power2.out'}, .263)
+    .fromTo('.bean img',{scale:.22,yPercent:90,rotation:-60},
+      {scale:1,yPercent:0,rotation:i=>[-32,53,17,26,61,-19][i],duration:.048,ease:'back.out(1.25)'},.255)
 }
 
-function drinks(tl: Timeline) {
+function drinks(tl: Timeline, root: HTMLElement) {
+  // Prepare hand-drawn ink arrow paths for draw-in stroke reveal.
+  root.querySelectorAll<SVGPathElement>('.note svg path').forEach((path) => {
+    const len = typeof path.getTotalLength === 'function' ? path.getTotalLength() : 140
+    gsap.set(path, { strokeDasharray: len, strokeDashoffset: len })
+  })
+
   for (const [name,start,end] of [['latte',.30,.38],['flat',.60,.68],['matcha',.92,1]] as const) {
     const selector = '.'+name
-    tl.fromTo(selector+' .word',{yPercent:24,opacity:0},
-      {yPercent:0,opacity:1,duration:.054,stagger:.006,ease:'power1.out'}, start-.06)
-      .to(selector+' .note',{opacity:1, duration:.018},start-.018)
+    tl.fromTo(selector+' .word',{yPercent:26,opacity:0,scale:.95},
+      {yPercent:0,opacity:1,scale:1,duration:.056,stagger:.007,ease:'power3.out'}, start-.062)
+      .to(selector+' .note',{opacity:1, duration:.02, ease:'power2.out'},start-.02)
+      .to(selector+' .note svg path',{strokeDashoffset:0, duration:.032, stagger:.006, ease:'power2.out'},start-.018)
     if (end===1) continue
-    tl.to(selector+' .note',{opacity:0,duration:.014}, end)
-      .to(selector+' .word',{yPercent:-24,opacity:0,duration:.059,stagger:.009},end+.014)
+    tl.to(selector+' .note',{opacity:0,duration:.016, ease:'power2.in'}, end)
+      .to(selector+' .word',{yPercent:-24,opacity:0,scale:.97,duration:.058,stagger:.008, ease:'power2.in'},end+.012)
     // Separate the two silhouettes along a diagonal before exchanging depth.
     const product = selector+' .product'
-    tl.to(product, {xPercent:-21,yPercent:-24,
-      rotation:-26,scale:.46,duration:.13,ease:'power1.inOut'},end)
-      .to(product, {opacity:0,duration:.034},end+.095)
+    tl.to(product, {xPercent:-22,yPercent:-24,
+      rotation:-24,scale:.48,duration:.13,ease:'power2.inOut'},end)
+      .to(product, {opacity:0,duration:.036,ease:'power2.in'},end+.092)
   }
-  tl.to('.latte .wash',{opacity:0,duration:.11},.38)
-    .to('.flat .wash',{opacity:1,duration:.11},.49)
-    .fromTo('.flat .product',{xPercent:20,yPercent:30,rotation:24,scale:.46},
-      {xPercent:0,yPercent:0,rotation:0,scale:1,duration:.136,ease:'power1.inOut'},.464)
-    .to('.flat .product',{opacity:1,duration:.03},.465)
+  tl.to('.latte .wash',{opacity:0,duration:.11,ease:'power2.inOut'},.38)
+    .to('.flat .wash',{opacity:1,duration:.11,ease:'power2.inOut'},.49)
+    .fromTo('.flat .product',{xPercent:22,yPercent:30,rotation:22,scale:.48},
+      {xPercent:0,yPercent:0,rotation:0,scale:1,duration:.136,ease:'power2.inOut'},.464)
+    .to('.flat .product',{opacity:1,duration:.032,ease:'power2.out'},.465)
     .fromTo('.foam',{clipPath:'ellipse(0% 0% at 48% 36%)'},
-      {clipPath:'ellipse(27% 23% at 48% 36%)',duration:.021,repeat:1,repeatDelay:.013,yoyo:true},.612)
-    .to('.matcha .wash',{opacity:1,duration:.22},.69)
-    .fromTo('.matcha .product',{xPercent:20,yPercent:26,rotation:16,scale:.5},
-      {xPercent:0,yPercent:0,rotation:0,scale:1,duration:.15,ease:'power1.inOut'},.77)
-    .to('.matcha .product',{opacity:1,duration:.017},.77)
-    .to('.matcha .milk',{opacity:0,duration:.015},.895)
+      {clipPath:'ellipse(27% 23% at 48% 36%)',duration:.023,repeat:1,repeatDelay:.012,yoyo:true,ease:'power2.inOut'},.612)
+    .to('.matcha .wash',{opacity:1,duration:.22,ease:'power2.inOut'},.69)
+    .fromTo('.matcha .product',{xPercent:22,yPercent:26,rotation:16,scale:.5},
+      {xPercent:0,yPercent:0,rotation:0,scale:1,duration:.15,ease:'power2.inOut'},.77)
+    .to('.matcha .product',{opacity:1,duration:.02,ease:'power2.out'},.77)
+    .to('.matcha .milk',{opacity:0,duration:.016},.895)
     .fromTo('.matcha .product img',{maskPosition:'0% 16%'},
-      {maskPosition:'0% 100%',duration:.134},.776)
+      {maskPosition:'0% 100%',duration:.134,ease:'power1.inOut'},.776)
 }
 
 function ingredients(tl:Timeline) {
@@ -93,19 +100,19 @@ function ingredients(tl:Timeline) {
     xPercent:i=>[58,-25,-16,-56,25,-39][i],
     yPercent:i=>[44,-22,12,-64,18,32][i],
     rotation:i=>(i%2?-1:1)*(near(i)?220:90),
-    duration:.115, ease:'power1.in',
+    duration:.115, ease:'power2.in',
   },.38)
     .to('.bean img',{
       xPercent:i=>[-14,-32,25,-8,42,-45][i],
       yPercent:i=>[15,-26,14,-28,28,35][i],
-      rotation:i=>(i%2?-1:1)*(near(i)?365:150),duration:.105,ease:'power1.out',
+      rotation:i=>(i%2?-1:1)*(near(i)?365:150),duration:.105,ease:'power2.out',
     },.495)
     .to('.bean img',{xPercent:i=>i%2?130:-130, yPercent:i=>i<3?-110:110,
-      opacity:0,scale:.2,duration:.103},.68)
-    .fromTo('.fruit img',{scale:.22,rotation:-86,yPercent:100},
+      opacity:0,scale:.2,duration:.103,ease:'power2.in'},.68)
+    .fromTo('.fruit img',{scale:.2,rotation:-86,yPercent:100},
       {scale:1,rotation:i=>[-8,48,24,35,75,-13][i],yPercent:0,duration:.13,
-        stagger:.006,ease:'power1.out'},.76)
-    .to('.fruit',{opacity:1,duration:.052,stagger:.007},.76)
+        stagger:.007,ease:'back.out(1.2)'},.76)
+    .to('.fruit',{opacity:1,duration:.052,stagger:.007,ease:'power2.out'},.76)
 }
 
 export function useDrinkMotion(
@@ -138,12 +145,18 @@ export function useDrinkMotion(
           announce(stops[index].title)
         }
       }
+      // Gentle hero settle-in on initial arrival (transform-only so LCP & ScrollTrigger opacity stay pristine)
+      if (window.scrollY < 40) {
+        gsap.from('.brew-title', { y: 18, duration: 0.72, ease: 'power3.out', clearProps: 'y' })
+        gsap.from('.brew-art', { y: 20, scale: 0.96, duration: 0.85, delay: 0.06, ease: 'power3.out', clearProps: 'transform' })
+        gsap.from('.lineup button', { x: 18, duration: 0.58, stagger: 0.07, delay: 0.12, ease: 'power3.out', clearProps: 'transform' })
+      }
       const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{
         trigger:root, start:'top top', end:()=>'+='+Math.max(0, root.offsetHeight-stage.offsetHeight),
-        scrub:true, onUpdate:sync, onRefresh:sync,
+        scrub:.65, onUpdate:sync, onRefresh:sync,
       }})
       brew(tl,root)
-      drinks(tl)
+      drinks(tl,root)
       ingredients(tl)
       stops.forEach(stop=>tl.addLabel(stop.title,stop.at))
       tl.to({}, {duration:1},0)

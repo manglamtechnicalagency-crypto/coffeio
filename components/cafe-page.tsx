@@ -78,10 +78,37 @@ export function CafePage() {
     })
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)',()=>{
+      // Top scroll progress hairline
+      const progress = root.querySelector<HTMLElement>('.scroll-progress')
+      if (progress) {
+        gsap.to(progress, {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: { trigger: root, start: 'top top', end: 'bottom bottom', scrub: 0.2 },
+        })
+      }
+      // Smooth section reveals (once: true so scrolling back stays crisp)
+      const revealGroup = (triggerEl: Element | null, items: Element[], y = 30, stagger = 0.09) => {
+        if (!triggerEl || items.length === 0) return
+        gsap.from(items, {
+          y,
+          opacity: 0,
+          duration: 0.72,
+          stagger,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: { trigger: triggerEl, start: 'top 82%', once: true },
+        })
+      }
+      revealGroup(bites, Array.from(root.querySelectorAll('#bites-title, #bites .dish-3d')), 34, 0.11)
+      revealGroup(root.querySelector('#menu'), Array.from(root.querySelectorAll('#menu .menu-copy, #menu .menu-tabs')), 28, 0.12)
+      revealGroup(root.querySelector('#quiz'), Array.from(root.querySelectorAll('#quiz .quiz-intro, #quiz .quiz-card')), 28, 0.12)
+      revealGroup(root.querySelector('#visit'), Array.from(root.querySelectorAll('#visit .visit-copy > *')), 24, 0.08)
+
       const table = root.querySelector<HTMLElement>('.table-photo')
       const tableImg = table?.querySelector('img')
       if (table && tableImg) {
-        gsap.fromTo(tableImg,{scale:1.16},{scale:1,ease:'none',scrollTrigger:{trigger:table,start:'top bottom',end:'bottom bottom',scrub:true}})
+        gsap.fromTo(tableImg,{scale:1.16},{scale:1,ease:'none',scrollTrigger:{trigger:table,start:'top bottom',end:'bottom bottom',scrub:.5}})
       }
     })
     return ()=>mm.revert()
@@ -89,6 +116,7 @@ export function CafePage() {
   return <div ref={page}>
     <a className="skip" href="#menu">Skip to menu</a>
     <header className="header">
+      <div className="scroll-progress" aria-hidden="true"/>
       <Brand eager/>
       <nav aria-label="Main navigation">
         <a href="#drinks" aria-current={section==='drinks'?'location':undefined}>Drinks</a>
