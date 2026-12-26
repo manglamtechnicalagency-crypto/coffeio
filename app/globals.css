@@ -152,6 +152,35 @@ h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font
 .menu-copy>a{margin-top:40px}
 .menu-tabs li{font-size:clamp(20px,2.1vw,38px);font-weight:500;letter-spacing:-.035em;border-bottom:1px solid #32201740;padding-block:.55em}
 .menu-tabs{min-height:clamp(345px,30vw,620px)}
+.quiz{background:#e0edaa;display:grid;grid-template-columns:.85fr 1.15fr;gap:5vw;align-items:start}
+.quiz-sub{margin-top:20px;max-width:34ch;font-size:clamp(16px,1.35vw,21px);line-height:1.5}
+.quiz-badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.quiz-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:var(--color-ink);color:var(--color-paper);font-size:13px;font-weight:600}
+.quiz-card{background:var(--color-paper);border-radius:28px;padding:clamp(22px,3vw,40px);box-shadow:0 20px 44px #32201714}
+.quiz-progress{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:13px;font-weight:600;margin-bottom:16px}
+.quiz-dots{display:flex;gap:6px}
+.quiz-dots span{width:24px;height:6px;border-radius:999px;background:#32201730}
+.quiz-dots span.is-active{background:var(--color-ink)}
+.quiz-prompt{font:700 clamp(22px,2.2vw,34px)/1.12 var(--display);letter-spacing:-.025em;margin-bottom:18px}
+.quiz-options{display:grid;gap:10px}
+.quiz-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;padding:14px 18px;min-height:56px;border-radius:16px;border:1.5px solid #32201759;background:transparent;transition:background-color .15s,border-color .15s,transform .15s}
+.quiz-option:hover:not(:disabled){background:#3220170c;border-color:var(--color-ink);transform:translateY(-1px)}
+.quiz-option:disabled{cursor:default}
+.quiz-option-label{font-weight:700;font-size:16px;line-height:1.2}
+.quiz-option-hint{font-size:13px;opacity:.82}
+.quiz-option.is-correct{background:#e0edaa;border-color:var(--color-ink)}
+.quiz-option.is-wrong{background:#ffb797;border-color:#894021}
+.quiz-back{margin-top:14px;min-height:44px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.quiz-feedback-box{margin-top:18px;padding:16px 18px;border-radius:16px;background:#3220170b;font-size:15px;line-height:1.45}
+.quiz-result{border-radius:20px;padding:clamp(20px,2.5vw,32px);display:grid;grid-template-columns:minmax(140px,210px) 1fr;gap:24px;align-items:center}
+.quiz-trivia-end{background:#b6e3f3;grid-template-columns:1fr}
+.quiz-result-media{display:grid;place-items:center}
+.quiz-result-img{width:100%;max-width:210px;height:auto;filter:drop-shadow(0 18px 14px #42220d26)}
+.quiz-kicker{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;margin-bottom:6px}
+.quiz-result-copy h3{font:800 clamp(28px,3.2vw,46px)/1 var(--display);letter-spacing:-.03em}
+.quiz-result-tag{font:600 clamp(20px,2vw,28px)/1.1 var(--font-script);margin-top:6px}
+.quiz-result-desc{margin-top:10px;font-size:15px;line-height:1.5;max-width:44ch}
+.quiz-pairing{margin-top:10px;font-size:14px}
 .visit{background:var(--color-ink);color:var(--color-paper)}
 .table-photo{position:relative;min-height:clamp(510px,46vw,900px);overflow:hidden;align-self:stretch}
 .table-photo img{object-fit:cover}
@@ -159,13 +188,15 @@ h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font
 .visit-copy h2{font-size:clamp(55px,6.9vw,120px)}
 .visit-copy address{margin:28px 0 30px;max-width:32ch;font-size:clamp(16px,1.45vw,24px);line-height:1.5}
 @media(max-width:1000px){
-  .menu{grid-template-columns:1fr;gap:36px}
+  .menu,.quiz{grid-template-columns:1fr;gap:36px}
   .menu-copy h2 br{display:none}
   .menu-copy>a{margin-top:24px}
   .visit{grid-template-columns:44% 56%}
 }
 @media(max-width:759px){
-  .pair,.visit{grid-template-columns:1fr}
+  .pair,.visit,.quiz-result{grid-template-columns:1fr}
+  .quiz-result-media{order:-1}
+  .quiz-result-img{max-width:160px}
   .pair{gap:68px;margin-top:54px}
   .dish-image{max-width:310px}
   .dish h3{font-size:clamp(23px,6.5vw,34px)}
@@ -211,7 +242,7 @@ h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font
   .header .brand img{height:44px}
   footer .brand img{height:54px}
   .header{grid-template-columns:1fr auto;grid-template-rows:54px 44px;padding-block:2px}
-  .header nav{grid-row:2;grid-column:1/-1;justify-content:center;gap:10vw}
+  .header nav{grid-row:2;grid-column:1/-1;justify-content:center;gap:clamp(14px,6vw,28px)}
   .header>a:last-child{grid-row:1;grid-column:2;min-height:44px;padding-inline:16px;font-size:13px}
   .header nav a{padding-block:10px}
   #sips{top:max(15%,calc(var(--header) + 14px))}

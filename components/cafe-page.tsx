@@ -8,6 +8,7 @@ import {ScrollTrigger} from 'gsap/ScrollTrigger'
 import {Button} from '@/components/ui/button'
 import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs'
 import {Drinks} from './drinks'
+import {CafeQuiz} from './cafe-quiz'
 import {cafe,categories,pair} from '@/lib/menu'
 
 gsap.registerPlugin(useGSAP,ScrollTrigger)
@@ -72,6 +73,7 @@ export function CafePage() {
       <nav aria-label="Main navigation">
         <a href="#drinks" aria-current={section==='drinks'?'location':undefined}>Drinks</a>
         <a href="#menu" aria-current={section==='menu'?'location':undefined}>View menu</a>
+        <a href="#quiz" aria-current={section==='quiz'?'location':undefined}>Quiz</a>
         <a href="#visit" aria-current={section==='visit'?'location':undefined}>Visit us</a>
       </nav>
       <Button asChild size="small"><a href={cafe.order} target="_blank" rel="noopener noreferrer">Order online <ArrowUpRight aria-hidden/><ExternalNote/></a></Button>
@@ -104,6 +106,7 @@ export function CafePage() {
           {categories.map(c=><p className="mb-4" key={c.name}><b>{c.name}: </b>{c.items.join(', ')}</p>)}
         </noscript>
       </section>
+      <CafeQuiz onOpenMenuCategory={setTab}/>
       <section id="visit" className="visit">
         <div className="table-photo"><Image src="/images/table.webp" alt="Two friends sharing a latte and iced coffee at a sunlit table" fill sizes="(max-width: 759px) 100vw, 50vw"/></div>
         <div className="visit-copy">
