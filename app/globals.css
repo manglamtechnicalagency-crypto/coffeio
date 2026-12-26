@@ -141,12 +141,13 @@ h2:not(.sr-only){font:800 clamp(58px,8.3vw,150px)/.93 var(--display);letter-spac
 h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font-style:normal}
 .bites{background:#ffb797;text-align:center;overflow:hidden}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:5vw;margin-top:6vw}
-.dish{display:flex;flex-direction:column;align-items:center;gap:clamp(30px,4vw,75px)}
-.dish-image{width:78%;max-width:480px;aspect-ratio:1}
+.dish{display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:100%;gap:clamp(24px,3.2vw,52px)}
+.dish-image{width:78%;max-width:480px;aspect-ratio:1;display:grid;place-items:center}
 .dish-image img{filter:drop-shadow(0 24px 18px #632f1836)}
 .dish-3d{gap:clamp(18px,2.4vw,34px)}
 .burger-3d-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:480px}
 .burger-3d-canvas{width:86%;max-width:440px;aspect-ratio:1;cursor:grab;touch-action:none}
+.burger-3d-canvas canvas{display:block;width:100%!important;height:100%!important}
 .burger-3d-canvas:active{cursor:grabbing}
 .burger-3d-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
 .burger-3d-hint{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.78;margin-right:4px}

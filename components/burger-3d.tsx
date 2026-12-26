@@ -25,26 +25,26 @@ function makeBunTexture(isTop: boolean): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!
   const g = ctx.createLinearGradient(0, 0, 0, 512)
   if (isTop) {
-    g.addColorStop(0, '#a64d12')
-    g.addColorStop(0.28, '#c96c1d')
-    g.addColorStop(0.62, '#dc913e')
-    g.addColorStop(0.88, '#e8bc79')
-    g.addColorStop(1, '#ecc892')
+    g.addColorStop(0, '#853408')
+    g.addColorStop(0.28, '#b5540e')
+    g.addColorStop(0.58, '#d47f2a')
+    g.addColorStop(0.84, '#e5b164')
+    g.addColorStop(1, '#ecc890')
   } else {
     g.addColorStop(0, '#e8bd7b')
-    g.addColorStop(0.45, '#d99e4d')
-    g.addColorStop(0.82, '#be7a2e')
-    g.addColorStop(1, '#a96722')
+    g.addColorStop(0.42, '#d59642')
+    g.addColorStop(0.8, '#b66e22')
+    g.addColorStop(1, '#9b5a18')
   }
   ctx.fillStyle = g
   ctx.fillRect(0, 0, 512, 512)
 
   const rng = createRng(isTop ? 101 : 202)
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 620; i++) {
     const x = rng() * 512
     const y = rng() * 512
-    const r = 1 + rng() * 3.5
-    ctx.fillStyle = rng() > 0.5 ? 'rgba(92,40,8,0.12)' : 'rgba(255,232,188,0.14)'
+    const r = 1 + rng() * 4.5
+    ctx.fillStyle = rng() > 0.45 ? 'rgba(84,32,4,0.14)' : 'rgba(255,228,175,0.12)'
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
@@ -65,42 +65,42 @@ function makePaneerTexture(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasT
   b.height = 512
   const bctx = b.getContext('2d')!
 
-  ctx.fillStyle = '#cf6316'
+  ctx.fillStyle = '#c4520c'
   ctx.fillRect(0, 0, 512, 512)
   bctx.fillStyle = '#808080'
   bctx.fillRect(0, 0, 512, 512)
 
   const rng = createRng(303)
-  // Soft white paneer peeking through the spiced crust
-  for (let i = 0; i < 240; i++) {
+  // Subtle cream paneer flecks peeking through the spiced crispy coating
+  for (let i = 0; i < 180; i++) {
     const x = rng() * 512
     const y = rng() * 512
-    const rx = 8 + rng() * 26
-    const ry = 6 + rng() * 18
-    ctx.fillStyle = rng() > 0.35 ? 'rgba(255,239,205,0.45)' : 'rgba(176,68,12,0.45)'
+    const rx = 5 + rng() * 14
+    const ry = 4 + rng() * 10
+    ctx.fillStyle = rng() > 0.4 ? 'rgba(255,233,186,0.34)' : 'rgba(148,46,6,0.52)'
     ctx.beginPath()
     ctx.ellipse(x, y, rx, ry, rng() * Math.PI, 0, Math.PI * 2)
     ctx.fill()
   }
-  // Crispy crumbs + bump
-  for (let i = 0; i < 1600; i++) {
+  // Crispy crumbs + chili + coriander + bump
+  for (let i = 0; i < 2400; i++) {
     const x = rng() * 512
     const y = rng() * 512
-    const r = 1.2 + rng() * 4.2
+    const r = 1 + rng() * 3.4
     const pick = rng()
-    if (pick < 0.45) ctx.fillStyle = '#e88b26'
-    else if (pick < 0.72) ctx.fillStyle = '#9f3b09'
-    else if (pick < 0.88) ctx.fillStyle = '#fff0cb'
-    else if (pick < 0.94) ctx.fillStyle = '#b41e0d' // chili flakes
-    else ctx.fillStyle = '#2d6321' // coriander specks
+    if (pick < 0.42) ctx.fillStyle = '#de7618'
+    else if (pick < 0.74) ctx.fillStyle = '#8f3006'
+    else if (pick < 0.87) ctx.fillStyle = '#f5cb78'
+    else if (pick < 0.94) ctx.fillStyle = '#a8180a' // chili flakes
+    else ctx.fillStyle = '#245819' // coriander specks
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
 
-    const shade = Math.floor(80 + rng() * 165)
+    const shade = Math.floor(65 + rng() * 185)
     bctx.fillStyle = `rgb(${shade},${shade},${shade})`
     bctx.beginPath()
-    bctx.arc(x, y, r * 1.1, 0, Math.PI * 2)
+    bctx.arc(x, y, r * 1.15, 0, Math.PI * 2)
     bctx.fill()
   }
 
@@ -247,9 +247,9 @@ export function Burger3D() {
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    renderer.setSize(container.clientWidth || 360, container.clientHeight || 360)
+    renderer.setSize(container.clientWidth || 360, container.clientHeight || 360, false)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.08
+    renderer.toneMappingExposure = 1.06
     renderer.outputColorSpace = THREE.SRGBColorSpace
     container.appendChild(renderer.domElement)
 
@@ -343,7 +343,7 @@ export function Burger3D() {
     }
 
     // 1. Bottom Brioche Bun
-    const bottomLayer = addLayer(-0.85, -0.75)
+    const bottomLayer = addLayer(-0.85, -0.58)
     const botPoints = [
       new THREE.Vector2(0, -0.26),
       new THREE.Vector2(1.18, -0.26),
@@ -363,7 +363,7 @@ export function Burger3D() {
     disposables.push(botGeo, botMat)
 
     // 2. Spicy Mayo Sauce Layer
-    const mayoLayer = addLayer(-0.56, -0.45)
+    const mayoLayer = addLayer(-0.56, -0.34)
     const mayoGeo = new THREE.TorusGeometry(1.18, 0.19, 18, 60)
     mayoGeo.rotateX(Math.PI / 2)
     const mPos = mayoGeo.attributes.position
@@ -388,14 +388,14 @@ export function Burger3D() {
     disposables.push(mayoGeo, mayoCoreGeo, mayoMat)
 
     // 3. Crispy Spiced Paneer Patty
-    const paneerLayer = addLayer(-0.24, -0.1)
+    const paneerLayer = addLayer(-0.24, -0.06)
     const pattyGeo = new RoundedBoxGeometry(2.26, 0.54, 2.26, 5, 0.14)
     const pattyMat = new THREE.MeshStandardMaterial({
       map: paneerTex.map,
       bumpMap: paneerTex.bumpMap,
-      bumpScale: 0.06,
-      roughness: 0.88,
-      metalness: 0.02,
+      bumpScale: 0.095,
+      roughness: 0.92,
+      metalness: 0.01,
     })
     const pattyMesh = new THREE.Mesh(pattyGeo, pattyMat)
     pattyMesh.rotation.y = 0.22
@@ -403,7 +403,7 @@ export function Burger3D() {
     disposables.push(pattyGeo, pattyMat)
 
     // 4. Tomato Slices (3 overlapping)
-    const tomatoLayer = addLayer(0.11, 0.25)
+    const tomatoLayer = addLayer(0.11, 0.22)
     const tomatoGeo = new THREE.CylinderGeometry(0.68, 0.7, 0.11, 32)
     const tomatoMat = new THREE.MeshStandardMaterial({
       map: tomatoTex,
@@ -424,7 +424,7 @@ export function Burger3D() {
     disposables.push(tomatoGeo, tomatoMat)
 
     // 5. Red Onion Rings (4 slightly fanned out)
-    const onionLayer = addLayer(0.24, 0.56)
+    const onionLayer = addLayer(0.24, 0.48)
     const onionGeo = new THREE.TorusGeometry(0.5, 0.055, 14, 36)
     onionGeo.rotateX(Math.PI / 2)
     const onionMat = new THREE.MeshStandardMaterial({
@@ -449,7 +449,7 @@ export function Burger3D() {
     disposables.push(onionGeo, onionMat)
 
     // 6. Ruffled Green Lettuce
-    const lettuceLayer = addLayer(0.38, 0.88)
+    const lettuceLayer = addLayer(0.38, 0.74)
     const lettuceMat = new THREE.MeshStandardMaterial({
       map: lettuceTex,
       roughness: 0.56,
@@ -464,7 +464,7 @@ export function Burger3D() {
     disposables.push(leaf1.geometry, leaf2.geometry, lettuceMat)
 
     // 7. Top Brioche Dome Bun + Instanced Sesame Seeds
-    const topLayer = addLayer(0.55, 1.28)
+    const topLayer = addLayer(0.55, 1.02)
     const topPoints: THREE.Vector2[] = [
       new THREE.Vector2(0, 0),
       new THREE.Vector2(1.36, 0),
@@ -481,8 +481,8 @@ export function Burger3D() {
     const topGeo = new THREE.LatheGeometry(topPoints, 48)
     const topMat = new THREE.MeshStandardMaterial({
       map: topBunTex,
-      roughness: 0.34,
-      metalness: 0.04,
+      roughness: 0.42,
+      metalness: 0.03,
     })
     topLayer.add(new THREE.Mesh(topGeo, topMat))
 
@@ -527,11 +527,11 @@ export function Burger3D() {
     // ResizeObserver for responsive canvas
     const ro = new ResizeObserver(() => {
       if (!container) return
-      const w = container.clientWidth || 360
-      const h = container.clientHeight || 360
+      const w = Math.max(1, Math.round(container.clientWidth))
+      const h = Math.max(1, Math.round(container.clientHeight))
       camera.aspect = w / h
       camera.updateProjectionMatrix()
-      renderer.setSize(w, h)
+      renderer.setSize(w, h, false)
     })
     ro.observe(container)
 
@@ -569,9 +569,17 @@ export function Burger3D() {
         layer.group.position.y += (targetY - layer.group.position.y) * Math.min(1, dt * 8)
       })
 
+      // Smoothly pull back scale slightly when exploded so full top bun stays framed
+      const targetScale = expFactor ? 0.78 : 1
+      const nextScale = root.scale.x + (targetScale - root.scale.x) * Math.min(1, dt * 7)
+      root.scale.setScalar(nextScale)
+      const targetRootY = expFactor ? -0.14 : Math.sin(elapsed * 1.4) * 0.05
+
       if (!reducedMotion && !dragging) {
         root.rotation.y += dt * 0.28
-        root.position.y = Math.sin(elapsed * 1.4) * 0.05
+        root.position.y += (targetRootY - root.position.y) * Math.min(1, dt * 7)
+      } else {
+        root.position.y += ((expFactor ? -0.14 : 0) - root.position.y) * Math.min(1, dt * 7)
       }
 
       const shadowScale = explodedRef.current ? 0.85 : 1 - Math.sin(elapsed * 1.4) * 0.03
