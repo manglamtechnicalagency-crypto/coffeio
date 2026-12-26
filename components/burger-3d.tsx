@@ -101,8 +101,7 @@ function heightToNormal(heightCanvas: HTMLCanvasElement, strength: number): THRE
   return tex
 }
 
-function makeBunPBR(isTop: boolean) {
-  const size = 512
+function makeBunPBR(isTop: boolean, size = 512) {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
@@ -190,8 +189,7 @@ function makeBunPBR(isTop: boolean) {
   return { map, roughnessMap, normalMap }
 }
 
-function makePaneerPBR() {
-  const size = 512
+function makePaneerPBR(size = 512) {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
@@ -329,8 +327,7 @@ function makeMayoPBR() {
   return { map, normalMap }
 }
 
-function makeTomatoPBR() {
-  const size = 512
+function makeTomatoPBR(size = 512) {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
@@ -407,8 +404,7 @@ function makeOnionTexture(): THREE.CanvasTexture {
   return tex
 }
 
-function makeLettucePBR() {
-  const size = 512
+function makeLettucePBR(size = 512) {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
@@ -623,7 +619,8 @@ export function Burger3D() {
     const key = new THREE.DirectionalLight('#fff1d6', 2.4)
     key.position.set(4.5, 7, 4.5)
     key.castShadow = true
-    key.shadow.mapSize.set(1024, 1024)
+    const shadowRes = isCoarse ? 512 : 1024
+    key.shadow.mapSize.set(shadowRes, shadowRes)
     key.shadow.camera.near = 2
     key.shadow.camera.far = 18
     key.shadow.camera.left = -2.8
@@ -646,13 +643,14 @@ export function Burger3D() {
     const textures: THREE.Texture[] = []
     const disposables: { dispose: () => void }[] = []
 
-    const topBunPBR = makeBunPBR(true)
-    const botBunPBR = makeBunPBR(false)
-    const paneerPBR = makePaneerPBR()
+    const texSize = isCoarse ? 256 : 512
+    const topBunPBR = makeBunPBR(true, texSize)
+    const botBunPBR = makeBunPBR(false, texSize)
+    const paneerPBR = makePaneerPBR(texSize)
     const mayoPBR = makeMayoPBR()
-    const tomatoPBR = makeTomatoPBR()
+    const tomatoPBR = makeTomatoPBR(texSize)
     const onionTex = makeOnionTexture()
-    const lettucePBR = makeLettucePBR()
+    const lettucePBR = makeLettucePBR(texSize)
     const shadowTex = makeShadowTexture()
 
     textures.push(
@@ -969,30 +967,19 @@ export function Burger3D() {
     ro.observe(container)
 
     let visible = true
-    const io = new IntersectionObserver(
-      (entries) => {
-        visible = entries[0]?.isIntersecting ?? true
-      },
-      { threshold: 0.05 }
-    )
-    io.observe(container)
-
-    let dragging = false
-    controls.addEventListener('start', () => {
-      dragging = true
-    })
-    controls.addEventListener('end', () => {
-      dragging = false
-    })
-
     let rafId = 0
     let lastTime = performance.now()
     let elapsed = 0
+    let disposed = false
+
     const tick = (now: number) => {
+      if (disposed || !visible) {
+        rafId = 0
+        return
+      }
       rafId = requestAnimationFrame(tick)
-      const dt = Math.min(0.05, (now - lastTime) / 1000)
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000))
       lastTime = now
-      if (!visible) return
 
       elapsed += dt
       const expFactor = explodedRef.current ? 1 : 0
@@ -1023,10 +1010,40 @@ export function Burger3D() {
       controls.update()
       renderer.render(scene, camera)
     }
-    rafId = requestAnimationFrame(tick)
+
+    const startLoop = () => {
+      if (!rafId && !disposed && visible) {
+        lastTime = performance.now()
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true
+        if (visible) startLoop()
+        else if (rafId) {
+          cancelAnimationFrame(rafId)
+          rafId = 0
+        }
+      },
+      { threshold: 0.05 }
+    )
+    io.observe(container)
+
+    let dragging = false
+    controls.addEventListener('start', () => {
+      dragging = true
+    })
+    controls.addEventListener('end', () => {
+      dragging = false
+    })
+
+    startLoop()
 
     return () => {
-      cancelAnimationFrame(rafId)
+      disposed = true
+      if (rafId) cancelAnimationFrame(rafId)
       ro.disconnect()
       io.disconnect()
       reducedQuery.removeEventListener('change', onMotionChange)

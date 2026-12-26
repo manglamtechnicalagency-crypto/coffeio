@@ -46,8 +46,8 @@ export function Drinks() {
         <BrewArtwork/>
         <div className="lineup" role="group" aria-label="Jump to a drink" inert={current!==0}>
           {drinks.map((drink,i)=><button key={drink.id} onClick={()=>choose(i+1)}>
-            <Image src={'/images/'+drink.id+'.webp'} width={1000} height={1000}
-              alt="" loading="eager" draggable={false}/>
+            <Image src={'/images/'+drink.id+'.webp'} width={760} height={760}
+              alt="" loading={i===0?'eager':'lazy'} decoding="async" draggable={false}/>
             {drink.title} <ArrowUpRight aria-hidden size={19}/>
           </button>)}
         </div>
@@ -62,8 +62,8 @@ export function Drinks() {
         <div className="composition">
           <div className="product">
             {drink.id!=='flat' && <div className="milk" aria-hidden="true"/>}
-            <Image src={'/images/'+drink.id+'.webp'} alt={drink.alt} width={1000} height={1000}
-              loading="eager" draggable={false}/>
+            <Image src={'/images/'+drink.id+'.webp'} alt={drink.alt} width={760} height={760}
+              loading={i===0?'eager':'lazy'} decoding="async" draggable={false}/>
             {drink.id==='flat' && <div className="foam" aria-hidden="true"/>}
           </div>
           <div className="note note-a">{drink.notes[0]}<InkArrow/></div>

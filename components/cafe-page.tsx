@@ -65,7 +65,7 @@ gsap.registerPlugin(useGSAP,ScrollTrigger)
 
 function Brand({eager = false}:{eager?:boolean}) {
   return <a className="brand" href="#drinks" aria-label="Coffeio home">
-    <Image src="/images/coffeio-logo.webp" width={600} height={343} alt="Coffeio" loading={eager?'eager':'lazy'}/>
+    <Image src="/images/coffeio-logo.webp" width={400} height={229} alt="Coffeio" loading={eager?'eager':'lazy'} decoding="async"/>
   </a>
 }
 
@@ -162,7 +162,7 @@ export function CafePage() {
               <Deferred3D
                 fallback={
                   <div className="dish-image">
-                    <Image src={'/images/'+d.id+'.webp'} width={800} height={800} alt={d.alt} />
+                    <Image src={'/images/'+d.id+'.webp'} width={640} height={640} alt={d.alt} loading="lazy" decoding="async" />
                   </div>
                 }
               >
@@ -194,7 +194,7 @@ export function CafePage() {
       </section>
       <CafeQuiz onOpenMenuCategory={setTab}/>
       <section id="visit" className="visit">
-        <div className="table-photo"><Image src="/images/table.webp" alt="Two friends sharing a latte and iced coffee at a sunlit table" fill sizes="(max-width: 759px) 100vw, 50vw"/></div>
+        <div className="table-photo"><Image src="/images/table.webp" alt="Two friends sharing a latte and iced coffee at a sunlit table" fill loading="lazy" decoding="async" sizes="(max-width: 759px) 100vw, 50vw"/></div>
         <div className="visit-copy">
           <h2>See you in<br/>Bikaner.</h2>
           <address className="not-italic">{cafe.address}</address>

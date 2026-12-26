@@ -81,8 +81,7 @@ function heightToNormal(heightCanvas: HTMLCanvasElement, strength: number): THRE
   return tex
 }
 
-function makeCrustPBR() {
-  const size = 512
+function makeCrustPBR(size = 512) {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
@@ -141,8 +140,7 @@ function makeCrustPBR() {
   return { map, roughnessMap, normalMap }
 }
 
-function makeCreamPBR() {
-  const size = 512
+function makeCreamPBR(size = 512) {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
@@ -194,8 +192,7 @@ function makeCreamPBR() {
   return { map, normalMap }
 }
 
-function makeCaramelPBR() {
-  const size = 512
+function makeCaramelPBR(size = 512) {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
@@ -503,7 +500,8 @@ export function Cheesecake3D() {
     const key = new THREE.DirectionalLight('#fff1d4', 2.45)
     key.position.set(4, 7.5, 4.5)
     key.castShadow = true
-    key.shadow.mapSize.set(1024, 1024)
+    const shadowRes = isCoarse ? 512 : 1024
+    key.shadow.mapSize.set(shadowRes, shadowRes)
     key.shadow.camera.near = 2
     key.shadow.camera.far = 18
     key.shadow.camera.left = -3
@@ -526,9 +524,10 @@ export function Cheesecake3D() {
     const textures: THREE.Texture[] = []
     const disposables: { dispose: () => void }[] = []
 
-    const crustPBR = makeCrustPBR()
-    const creamPBR = makeCreamPBR()
-    const caramelPBR = makeCaramelPBR()
+    const texSize = isCoarse ? 256 : 512
+    const crustPBR = makeCrustPBR(texSize)
+    const creamPBR = makeCreamPBR(texSize)
+    const caramelPBR = makeCaramelPBR(texSize)
     const biscuitPBR = makeBiscuitFacePBR()
     const shadowTex = makeShadowTexture()
 
@@ -752,30 +751,19 @@ export function Cheesecake3D() {
     ro.observe(container)
 
     let visible = true
-    const io = new IntersectionObserver(
-      (entries) => {
-        visible = entries[0]?.isIntersecting ?? true
-      },
-      { threshold: 0.05 }
-    )
-    io.observe(container)
-
-    let dragging = false
-    controls.addEventListener('start', () => {
-      dragging = true
-    })
-    controls.addEventListener('end', () => {
-      dragging = false
-    })
-
     let rafId = 0
     let lastTime = performance.now()
     let elapsed = 0
+    let disposed = false
+
     const tick = (now: number) => {
+      if (disposed || !visible) {
+        rafId = 0
+        return
+      }
       rafId = requestAnimationFrame(tick)
-      const dt = Math.min(0.05, (now - lastTime) / 1000)
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000))
       lastTime = now
-      if (!visible) return
 
       elapsed += dt
       const expFactor = explodedRef.current ? 1 : 0
@@ -806,10 +794,40 @@ export function Cheesecake3D() {
       controls.update()
       renderer.render(scene, camera)
     }
-    rafId = requestAnimationFrame(tick)
+
+    const startLoop = () => {
+      if (!rafId && !disposed && visible) {
+        lastTime = performance.now()
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true
+        if (visible) startLoop()
+        else if (rafId) {
+          cancelAnimationFrame(rafId)
+          rafId = 0
+        }
+      },
+      { threshold: 0.05 }
+    )
+    io.observe(container)
+
+    let dragging = false
+    controls.addEventListener('start', () => {
+      dragging = true
+    })
+    controls.addEventListener('end', () => {
+      dragging = false
+    })
+
+    startLoop()
 
     return () => {
-      cancelAnimationFrame(rafId)
+      disposed = true
+      if (rafId) cancelAnimationFrame(rafId)
       ro.disconnect()
       io.disconnect()
       reducedQuery.removeEventListener('change', onMotionChange)
