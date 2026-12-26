@@ -24,6 +24,18 @@ const Burger3D = dynamic(
   }
 )
 
+const Cheesecake3D = dynamic(
+  () => import('./cheesecake-3d').then((m) => m.Cheesecake3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="dish-image">
+        <Image src="/images/cake.webp" width={800} height={800} alt="A slice of cheesecake with a caramelised biscuit" />
+      </div>
+    ),
+  }
+)
+
 gsap.registerPlugin(useGSAP,ScrollTrigger)
 
 function Brand({eager = false}:{eager?:boolean}) {
@@ -66,11 +78,6 @@ export function CafePage() {
     })
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)',()=>{
-      gsap.utils.toArray<HTMLElement>('.dish-static img', root).forEach((img,i)=>{
-        if (!img.parentElement) return
-        gsap.fromTo(img,{rotation:i?12:-12, yPercent:14,scale:.88},{rotation:i?-5:5,yPercent:-4,scale:1, ease:'none',
-          scrollTrigger:{trigger:img.parentElement, start:'top bottom',end:'center center',scrub:true}})
-      })
       const table = root.querySelector<HTMLElement>('.table-photo')
       const tableImg = table?.querySelector('img')
       if (table && tableImg) {
@@ -96,18 +103,13 @@ export function CafePage() {
       <section className="bites section-pad" id="bites" aria-labelledby="bites-title">
         <h2 id="bites-title">Something <em>to eat?</em></h2>
         <div className="pair">
-          {pair.map(d=> d.id==='burger' ? (
+          {pair.map(d=> (
             <div key={d.id} className="dish dish-3d">
-              <Burger3D/>
+              {d.id==='burger' ? <Burger3D/> : <Cheesecake3D/>}
               <a href="#menu" className="dish-link" onClick={()=>setTab(d.category)}>
                 <h3>{d.name} <ArrowDownRight size={24} aria-hidden/></h3>
               </a>
             </div>
-          ) : (
-            <a key={d.id} href="#menu" className="dish dish-static" onClick={()=>setTab(d.category)}>
-              <div className="dish-image"><Image src={'/images/'+d.id+'.webp'} width={800} height={800} alt={d.alt}/></div>
-              <h3>{d.name} <ArrowDownRight size={24} aria-hidden/></h3>
-            </a>
           ))}
         </div>
       </section>
