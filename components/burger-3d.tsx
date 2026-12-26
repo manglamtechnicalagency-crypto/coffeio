@@ -1,12 +1,12 @@
 'use client'
 
 import Image from 'next/image'
+import { createDishRenderer } from '@/lib/dish-renderer'
 import { useEffect, useRef, useState } from 'react'
 import { Layers, RotateCcw } from 'lucide-react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 function createRng(seed: number) {
   let a = seed >>> 0
@@ -120,11 +120,14 @@ function makeBunPBR(isTop: boolean, size = 512) {
   // Lathe UV: v=0 (canvas y=size) is base/rim, v=1 (canvas y=0) is crown apex
   const g = ctx.createLinearGradient(0, 0, 0, size)
   if (isTop) {
-    g.addColorStop(0.0, '#7d2f06')
-    g.addColorStop(0.28, '#a8470d')
-    g.addColorStop(0.58, '#cb721f')
-    g.addColorStop(0.84, '#e3ae62')
-    g.addColorStop(1.0, '#ebcb96')
+    // Browned crown, amber shoulders, then the narrow pale proof line at the heel.
+    g.addColorStop(0.0, '#844015')
+    g.addColorStop(0.34, '#914116')
+    g.addColorStop(0.66, '#b35c1c')
+    g.addColorStop(0.8, '#d08132')
+    g.addColorStop(0.88, '#dfa75c')
+    g.addColorStop(0.96, '#d09049')
+    g.addColorStop(1.0, '#bc7736')
   } else {
     g.addColorStop(0.0, '#9b5817')
     g.addColorStop(0.32, '#c98532')
@@ -156,20 +159,41 @@ function makeBunPBR(isTop: boolean, size = 512) {
   for (let i = 0; i < 240; i++) {
     const x = rng() * size
     const y = rng() * size
-    const rad = 10 + rng() * 34
+    const rad = size * (0.013 + rng() * 0.048)
     const grad = ctx.createRadialGradient(x, y, 0, x, y, rad)
     const dark = rng() > 0.45
-    grad.addColorStop(0, dark ? 'rgba(92,34,6,0.14)' : 'rgba(255,226,170,0.12)')
+    grad.addColorStop(0, dark ? 'rgba(98,33,6,0.25)' : 'rgba(255,219,158,0.24)')
     grad.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.fillStyle = grad
     ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2)
+  }
+
+  if (isTop) {
+    for (let i = 0; i < 104; i++) {
+      const x = rng() * size
+      const y = size * (0.46 + rng() * 0.44)
+      const length = size * (0.006 + rng() ** 2 * 0.09)
+      const bend = (rng() - 0.5) * length * 0.85
+      // Hairline folds are darkest on one lip and catch light on the opposite side.
+      for (const [context, stroke, delta] of [
+        [ctx, 'rgba(116,52,12,.19)', 0], [ctx, 'rgba(255,219,148,.27)', 0.9],
+        [hctx, 'rgba(34,34,34,.25)', 0],
+      ] as const) {
+        context.strokeStyle = stroke
+        context.lineWidth = size / 512
+        context.beginPath()
+        context.moveTo(x + delta, y)
+        context.quadraticCurveTo(x + bend + delta, y + length * 0.65, x + bend * 0.42 + delta, y + length)
+        context.stroke()
+      }
+    }
   }
 
   // Fine brioche bread pores & wrinkles
   for (let i = 0; i < 1800; i++) {
     const x = rng() * size
     const y = rng() * size
-    const r = 0.7 + rng() * 2.4
+    const r = (0.6 + rng() * 1.5) * size / 512
     const dimple = rng() > 0.35
     hctx.fillStyle = dimple ? 'rgba(42,42,42,0.5)' : 'rgba(220,220,220,0.4)'
     hctx.beginPath()
@@ -205,7 +229,7 @@ function makePaneerPBR(size = 512) {
   rCanvas.height = size
   const rctx = rCanvas.getContext('2d')!
 
-  ctx.fillStyle = '#bc4c09'
+  ctx.fillStyle = '#b2652a'
   ctx.fillRect(0, 0, size, size)
   hctx.fillStyle = '#707070'
   hctx.fillRect(0, 0, size, size)
@@ -213,32 +237,38 @@ function makePaneerPBR(size = 512) {
   rctx.fillRect(0, 0, size, size)
 
   const rng = createRng(333)
-  // Soft crispy golden-orange coating patches + occasional peek of ivory paneer
-  for (let i = 0; i < 360; i++) {
+  // Broken islands of golden breading, exposed paneer and toasted masala. The same
+  // irregular outline drives color and height, rather than unrelated circular spots.
+  const shades = ['#e1a557', '#aa5924', '#cf8a39', '#8f4924', '#f2d093']
+  for (let i = 0; i < 470; i++) {
     const x = rng() * size
     const y = rng() * size
-    const rx = 5 + rng() * 18
-    const ry = 4 + rng() * 14
-    const pick = rng()
-    if (pick < 0.24) ctx.fillStyle = 'rgba(255,232,182,0.42)' // soft paneer peek
-    else if (pick < 0.62) ctx.fillStyle = 'rgba(222,106,20,0.52)'
-    else ctx.fillStyle = 'rgba(138,38,4,0.5)'
-    ctx.beginPath()
-    ctx.ellipse(x, y, rx, ry, rng() * Math.PI, 0, Math.PI * 2)
-    ctx.fill()
-
-    const shade = Math.floor(80 + rng() * 150)
-    hctx.fillStyle = `rgba(${shade},${shade},${shade},0.48)`
-    hctx.beginPath()
-    hctx.ellipse(x, y, rx, ry, rng() * Math.PI, 0, Math.PI * 2)
-    hctx.fill()
+    const radius = (0.008 + rng() ** 1.4 * 0.031) * size
+    const rot = rng() * Math.PI
+    const shade = Math.floor(rng() * shades.length)
+    const pts = Array.from({ length: 8 }, (_, j) => {
+      const a = j * Math.PI / 4
+      const r = radius * (0.50 + rng() * 0.56)
+      const px = r * Math.cos(a)
+      const py = r * Math.sin(a) * 0.65
+      return [x + px * Math.cos(rot) - py * Math.sin(rot), y + px * Math.sin(rot) + py * Math.cos(rot)]
+    })
+    for (const target of [ctx, hctx]) {
+      target.globalAlpha = 0.72
+      target.fillStyle = target === ctx ? shades[shade] : (shade % 2 ? '#595959' : '#c8c8c8')
+      target.beginPath()
+      pts.forEach(([px, py], j) => j ? target.lineTo(px, py) : target.moveTo(px, py))
+      target.closePath()
+      target.fill()
+      target.globalAlpha = 1
+    }
   }
 
   // High-density crunchy crumbs, chili flakes & chopped coriander
   for (let i = 0; i < 4200; i++) {
     const x = rng() * size
     const y = rng() * size
-    const r = 0.9 + rng() * 3.1
+    const r = size * (0.0011 + rng() ** 1.5 * 0.0048)
     const pick = rng()
     let col = '#e48320'
     let hVal = 205
@@ -246,19 +276,19 @@ function makePaneerPBR(size = 512) {
       col = '#e48320'
       hVal = 220
     } else if (pick < 0.64) {
-      col = '#8c2d05'
+      col = '#82421c'
       hVal = 70
     } else if (pick < 0.80) {
       col = '#f4c76e'
       hVal = 245
     } else if (pick < 0.89) {
-      col = '#fff0cb'
+      col = '#efd7a6'
       hVal = 170
     } else if (pick < 0.95) {
-      col = '#a51408' // red chili flake
+      col = '#993e1c' // red chili flake
       hVal = 215
     } else {
-      col = '#225918' // green coriander
+      col = '#536036' // green coriander
       hVal = 190
     }
     ctx.fillStyle = col
@@ -301,7 +331,7 @@ function makeMayoPBR() {
   hCanvas.height = size
   const hctx = hCanvas.getContext('2d')!
 
-  ctx.fillStyle = '#ed8f45'
+  ctx.fillStyle = '#e49b52'
   ctx.fillRect(0, 0, size, size)
   hctx.fillStyle = '#808080'
   hctx.fillRect(0, 0, size, size)
@@ -337,6 +367,8 @@ function makeTomatoPBR(size = 512) {
   hCanvas.height = size
   const hctx = hCanvas.getContext('2d')!
 
+  ctx.scale(size / 512, size / 512)
+  hctx.scale(size / 512, size / 512)
   const rg = ctx.createRadialGradient(256, 256, 20, 256, 256, 256)
   rg.addColorStop(0.0, '#f47855')
   rg.addColorStop(0.28, '#e34b2a')
@@ -344,10 +376,10 @@ function makeTomatoPBR(size = 512) {
   rg.addColorStop(0.9, '#b0180c')
   rg.addColorStop(1.0, '#851006')
   ctx.fillStyle = rg
-  ctx.fillRect(0, 0, size, size)
+  ctx.fillRect(0, 0, 512, 512)
 
   hctx.fillStyle = '#909090'
-  hctx.fillRect(0, 0, size, size)
+  hctx.fillRect(0, 0, 512, 512)
 
   // Juicy gel cavities (4 chambers)
   for (let i = 0; i < 4; i++) {
@@ -414,43 +446,42 @@ function makeLettucePBR(size = 512) {
   hCanvas.height = size
   const hctx = hCanvas.getContext('2d')!
 
-  const rg = ctx.createRadialGradient(256, 256, 24, 256, 256, 256)
-  rg.addColorStop(0.0, '#dff089')
-  rg.addColorStop(0.32, '#99c93c')
-  rg.addColorStop(0.68, '#55911f')
-  rg.addColorStop(1.0, '#2e5d10')
-  ctx.fillStyle = rg
-  ctx.fillRect(0, 0, size, size)
-
+  ctx.scale(size / 512, size / 512)
+  hctx.scale(size / 512, size / 512)
+  const g = ctx.createLinearGradient(0, 0, 512, 0)
+  g.addColorStop(0, '#508329')
+  g.addColorStop(0.32, '#76a735')
+  g.addColorStop(0.5, '#a6bf54')
+  g.addColorStop(0.75, '#73a032')
+  g.addColorStop(1, '#4c7826')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 512, 512)
   hctx.fillStyle = '#808080'
-  hctx.fillRect(0, 0, size, size)
-
-  // Branching veins
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2
-    ctx.strokeStyle = 'rgba(232,248,162,0.45)'
-    ctx.lineWidth = 4
-    ctx.beginPath()
-    ctx.moveTo(256, 256)
-    ctx.quadraticCurveTo(
-      256 + Math.cos(a + 0.14) * 120,
-      256 + Math.sin(a + 0.14) * 120,
-      256 + Math.cos(a) * 245,
-      256 + Math.sin(a) * 245
-    )
-    ctx.stroke()
-
-    hctx.strokeStyle = '#dadada'
-    hctx.lineWidth = 5
-    hctx.beginPath()
-    hctx.moveTo(256, 256)
-    hctx.quadraticCurveTo(
-      256 + Math.cos(a + 0.14) * 120,
-      256 + Math.sin(a + 0.14) * 120,
-      256 + Math.cos(a) * 245,
-      256 + Math.sin(a) * 245
-    )
-    hctx.stroke()
+  hctx.fillRect(0, 0, 512, 512)
+  const rng = createRng(1781)
+  for (const target of [ctx, hctx]) {
+    target.strokeStyle = target === ctx ? 'rgba(212,231,146,.78)' : '#c8c8c8'
+    target.lineCap = 'round'
+    target.lineWidth = 4
+    target.beginPath()
+    target.moveTo(256, 512)
+    target.quadraticCurveTo(248, 250, 256, 12)
+    target.stroke()
+    for (let i = 0; i < 11; i++) {
+      for (const side of [-1, 1]) {
+        const y = 484 - i * 36
+        const endX = 256 + side * (180 + 62 * Math.sin(i * 0.46))
+        target.lineWidth = 2.2 - i * 0.08
+        target.beginPath()
+        target.moveTo(254, y)
+        target.quadraticCurveTo(255 + side * 75, y - 2, endX, y - 56 - 12 * Math.sin(i))
+        target.stroke()
+      }
+    }
+  }
+  for (let i = 0; i < 1150; i++) {
+    ctx.fillStyle = i % 3 ? 'rgba(43,99,29,.16)' : 'rgba(209,227,117,.19)'
+    ctx.fillRect(rng() * 512, rng() * 512, 1 + rng() * 4, 1.5)
   }
 
   const map = new THREE.CanvasTexture(c)
@@ -465,57 +496,135 @@ function makeShadowTexture(): THREE.CanvasTexture {
   c.height = 256
   const ctx = c.getContext('2d')!
   const rg = ctx.createRadialGradient(128, 128, 12, 128, 128, 124)
-  rg.addColorStop(0.0, 'rgba(64,22,6,0.44)')
-  rg.addColorStop(0.55, 'rgba(64,22,6,0.18)')
+  rg.addColorStop(0.0, 'rgba(52,22,9,0.66)')
+  rg.addColorStop(0.52, 'rgba(62,27,12,0.31)')
   rg.addColorStop(1.0, 'rgba(64,22,6,0)')
   ctx.fillStyle = rg
   ctx.fillRect(0, 0, 256, 256)
   return new THREE.CanvasTexture(c)
 }
 
-function buildOrganicPatty(): THREE.BufferGeometry {
-  const geo = new RoundedBoxGeometry(2.24, 0.56, 2.24, 10, 0.15)
-  const pos = geo.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i)
-    const y = pos.getY(i)
-    const z = pos.getZ(i)
-    const bump = (fbm3(x * 2.1 + 11.4, y * 2.6 + 3.2, z * 2.1 + 7.7) - 0.5) * 0.16
-    const edgeWeight = Math.min(1, (Math.abs(x) + Math.abs(z)) * 0.35)
-    pos.setXYZ(
-      i,
-      x + bump * (x >= 0 ? 1 : -1) * edgeWeight * 0.72,
-      y + bump * 0.42,
-      z + bump * (z >= 0 ? 1 : -1) * edgeWeight * 0.72
-    )
+// Shared proofed surface for both the brioche and the seeds. Mapping the seeds
+// through the exact same deformation keeps them embedded at every orbit angle.
+function shapeBun(x: number, y: number, z: number, isTop: boolean, out: THREE.Vector3) {
+  const r = Math.hypot(x, z)
+  const a = Math.atan2(z, x)
+  const shoulder = Math.min(1, r / 1.44)
+  const scallop = 0.018 * Math.sin(3*a + 0.7) + 0.012 * Math.cos(5*a - 0.8)
+  const fold = Math.cos(13*a + 0.8*Math.sin(4*a))
+  const crown = isTop ? THREE.MathUtils.clamp((y - 0.12)/0.9, 0, 1) : 0
+  const wave = shoulder * (scallop + 0.013*fold*(1-crown))
+  const height = shoulder * (0.026*Math.sin(3*a - 0.4) + 0.014*fold) * (1-crown)
+  return out.set(x*(1.025 + wave) - 0.05*crown, y + height + 0.018*x, z*(0.98 + wave) + 0.023*crown)
+}
+
+function proofBun(geo: THREE.LatheGeometry, isTop: boolean) {
+  const p = geo.attributes.position
+  const v = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) {
+    shapeBun(p.getX(i), p.getY(i), p.getZ(i), isTop, v)
+    p.setXYZ(i, v.x, v.y, v.z)
   }
+  geo.computeVertexNormals()
+  // LatheGeometry duplicates the UV seam; average the two normals for a clean turntable.
+  const normals = geo.attributes.normal
+  const rows = geo.parameters.points.length
+  for (let i = 0; i < rows; i++) {
+    const last = p.count - rows + i
+    v.set(normals.getX(i) + normals.getX(last), normals.getY(i) + normals.getY(last), normals.getZ(i) + normals.getZ(last)).normalize()
+    normals.setXYZ(i, v.x, v.y, v.z)
+    normals.setXYZ(last, v.x, v.y, v.z)
+  }
+  return geo
+}
+
+function crownPoint(polar: number, a: number, out: THREE.Vector3) {
+  const r = 1.42 * Math.sin(polar)
+  return shapeBun(r * Math.cos(a), 0.20 + 0.77*Math.cos(polar), r*Math.sin(a), true, out)
+}
+
+// A hand-cut paneer cutlet has broad triangular faces, rounded corners and a
+// broken crumb silhouette. Map its side in world-like units so flakes stay round.
+function cutletPoint(a: number, h: number, radius: number, out: THREE.Vector3) {
+  const ca = Math.cos(a), sa = Math.sin(a)
+  const boundary = 1 / Math.pow(Math.abs(ca)**4.4 + Math.abs(sa)**4.4, 1/4.4)
+  const nx = boundary*ca, nz = boundary*sa
+  const noise = fbm3(4.3*nx + 8.1, 2.3*h + 4.4, 4.3*nz + 2.6) - 0.5
+  const bevel = 1 - 0.085 * Math.abs(h)**3
+  const r = radius * (bevel + noise*0.097 + 0.025*Math.sin(a*3 + 0.45))
+  const wobble = 0.025*Math.sin(a*4.0 + 0.3) + noise*0.068
+  return out.set(1.065*nx*r, h*0.235 + radius*wobble, 1.035*nz*r)
+}
+
+function buildOrganicPatty(): THREE.BufferGeometry {
+  const geo = new THREE.CylinderGeometry(1, 1, 2, 96, 9)
+  const p = geo.attributes.position
+  const uv = geo.attributes.uv
+  const col = new Float32Array(p.count*3)
+  const out = new THREE.Vector3()
+  for (let i=0; i<p.count; i++) {
+    const x=p.getX(i), h=p.getY(i), z=p.getZ(i)
+    const a = Math.atan2(z,x), r = Math.hypot(x,z)
+    cutletPoint(a,h,r,out)
+    p.setXYZ(i,out.x,out.y,out.z)
+    // CylinderGeometry stores side rows first, followed by cap vertices.
+    if (i < 97*10) uv.setXY(i, uv.getX(i)*4.1, 0.30 + uv.getY(i)*0.29)
+    const toast = 0.57 + 0.37*Math.sin((h+1)*1.3) + 0.065*Math.sin(5*a + 1.3*h)
+    col.set([toast, toast*0.92, toast*0.80],i*3)
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col,3))
   geo.computeVertexNormals()
   return geo
 }
 
-function buildRuffledLettuce(mat: THREE.Material, seedOffset: number, radius: number): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(radius * 2, radius * 2, 52, 52)
-  geo.rotateX(-Math.PI / 2)
+function makeCoating(isCoarse: boolean) {
+  // A single instanced mesh gives the crumb edge real parallax in the exploded view.
+  const n = isCoarse ? 145 : 210
+  const geometry = new THREE.IcosahedronGeometry(1, 0)
+  const material = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: 0.91})
+  const flakes = new THREE.InstancedMesh(geometry, material, n)
+  const rng = createRng(13871), dummy = new THREE.Object3D(), tint = new THREE.Color()
+  const palette = ['#83421c','#9c5321','#d18438','#e6a34c','#e8b972','#96532a']
+  for(let i=0;i<n;i++){
+    const a=rng()*Math.PI*2
+    const h=rng()*1.94-0.97
+    cutletPoint(a,h,1,dummy.position)
+    const size = 0.014 + 0.024*rng()**1.5
+    dummy.scale.set(size*(0.75+0.70*rng()), size*0.57, size*(0.7+rng()*0.68))
+    dummy.rotation.set(rng()*2, a, rng()*2)
+    dummy.updateMatrix()
+    flakes.setMatrixAt(i,dummy.matrix)
+    flakes.setColorAt(i,tint.set(palette[Math.floor(rng()*palette.length)]))
+  }
+  flakes.instanceMatrix.needsUpdate = true
+  if(flakes.instanceColor) flakes.instanceColor.needsUpdate = true
+  return flakes
+}
+
+// Build an individual romaine blade, not a flattened disk: taper at both ends,
+ // cup along a curved midrib, then scallop and fold only its free outer edge.
+function buildRuffledLettuce(mat: THREE.Material, phase: number, radius: number): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(1, 1, 24, 28)
   const pos = geo.attributes.position
+  const uv = geo.attributes.uv
   for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i)
-    let z = pos.getZ(i)
-    const r = Math.hypot(x, z)
-    const a = Math.atan2(z, x)
-    const norm = Math.min(1, r / radius)
-    const edgeR =
-      radius * (0.9 + Math.sin(a * 7 + seedOffset) * 0.09 + Math.cos(a * 13 - seedOffset) * 0.055)
-    if (r > edgeR) {
-      const s = edgeR / r
-      x *= s
-      z *= s
-      pos.setX(i, x)
-      pos.setZ(i, z)
-    }
-    const wave =
-      Math.pow(norm, 1.45) *
-      (Math.sin(a * 10 + seedOffset) * 0.1 + Math.cos(a * 17 + seedOffset * 1.4) * 0.055)
-    pos.setY(i, wave)
+    const t = uv.getY(i)
+    const u = uv.getX(i) * 2 - 1
+    const edge = Math.abs(u)
+    const width = (0.024 + 0.94 * Math.pow(Math.sin(Math.PI * t), 0.64)) * (0.56 + 0.65*t)
+    const curl = Math.sin(t*25 + phase + u*1.6) + 0.43*Math.sin(t*49 - phase*1.8)
+    const x = 0.13 * Math.sin(t*3.2 + phase) + u*width*(1 + 0.13*edge*curl)
+    const z = -0.43 + t*(radius + 0.46) + 0.055*edge*Math.cos(t*16 + phase)
+    const y = 0.038*Math.sin(t*4.2 + phase) + 0.07*edge*edge +
+      (0.020 + 0.12*Math.pow(edge, 1.6))*curl*Math.sin(Math.PI*t)**0.65 - 0.14*t**4
+    pos.setXYZ(i, x, y, z)
+  }
+  // The blade extends toward +Z; reverse winding so the main lit face points up.
+  const idx = geo.getIndex()!
+  for (let i = 0; i < idx.count; i += 3) {
+    const b = idx.getX(i + 1)
+    idx.setX(i + 1, idx.getX(i + 2))
+    idx.setX(i + 2, b)
   }
   geo.computeVertexNormals()
   const mesh = new THREE.Mesh(geo, mat)
@@ -537,16 +646,15 @@ export function Burger3D() {
 
   useEffect(() => {
     const container = mountRef.current
-    if (!container) return
+    if (!container || failed) return
 
-    let renderer: THREE.WebGLRenderer
+    let renderer: THREE.WebGLRenderer | null
     try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance',
-      })
+      renderer = createDishRenderer()
     } catch {
+      renderer = null
+    }
+    if (!renderer) {
       queueMicrotask(() => setFailed(true))
       return
     }
@@ -557,7 +665,7 @@ export function Burger3D() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.75 : 2))
     renderer.setSize(container.clientWidth || 360, container.clientHeight || 360, false)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.05
+    renderer.toneMappingExposure = 0.78
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -576,7 +684,7 @@ export function Burger3D() {
     const roomEnv = new RoomEnvironment()
     const envRT = pmrem.fromScene(roomEnv, 0.04)
     scene.environment = envRT.texture
-    scene.environmentIntensity = 0.72
+    scene.environmentIntensity = 0.38
     roomEnv.dispose()
 
     const camera = new THREE.PerspectiveCamera(
@@ -613,11 +721,11 @@ export function Burger3D() {
     }
 
     // Studio 3-point lighting with real soft shadows on key light
-    const hemi = new THREE.HemisphereLight('#fff9ee', '#9c5228', 0.65)
+    const hemi = new THREE.HemisphereLight('#fff9ed', '#927357', 0.37)
     scene.add(hemi)
 
-    const key = new THREE.DirectionalLight('#fff1d6', 2.4)
-    key.position.set(4.5, 7, 4.5)
+    const key = new THREE.DirectionalLight('#fff2dd', 2.15)
+    key.position.set(-3.8, 6.5, 4.2)
     key.castShadow = true
     const shadowRes = isCoarse ? 512 : 1024
     key.shadow.mapSize.set(shadowRes, shadowRes)
@@ -632,12 +740,12 @@ export function Burger3D() {
     key.shadow.radius = 4
     scene.add(key)
 
-    const rim = new THREE.DirectionalLight('#ffd5ae', 1.15)
-    rim.position.set(-5, 3.2, -4)
+    const rim = new THREE.DirectionalLight('#ffe8c9', 1.28)
+    rim.position.set(4.5, 3.8, -3.5)
     scene.add(rim)
 
-    const fill = new THREE.DirectionalLight('#ffead2', 0.62)
-    fill.position.set(-3.5, -1.5, 4)
+    const fill = new THREE.DirectionalLight('#eef3ff', 0.56)
+    fill.position.set(4.5, 1.0, 4)
     scene.add(fill)
 
     const textures: THREE.Texture[] = []
@@ -677,7 +785,7 @@ export function Burger3D() {
     scene.add(root)
 
     // Soft ambient contact shadow
-    const shadowGeo = new THREE.PlaneGeometry(3.8, 3.8)
+    const shadowGeo = new THREE.PlaneGeometry(3.55, 3.55)
     shadowGeo.rotateX(-Math.PI / 2)
     const shadowMat = new THREE.MeshBasicMaterial({
       map: shadowTex,
@@ -685,7 +793,7 @@ export function Burger3D() {
       depthWrite: false,
     })
     const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat)
-    shadowMesh.position.y = -1.24
+    shadowMesh.position.set(0.045, -1.18, -0.035)
     scene.add(shadowMesh)
     disposables.push(shadowGeo, shadowMat)
 
@@ -710,7 +818,7 @@ export function Burger3D() {
       new THREE.Vector2(1.3, 0.22),
       new THREE.Vector2(0, 0.22),
     ]
-    const botGeo = new THREE.LatheGeometry(botPoints, 60)
+    const botGeo = proofBun(new THREE.LatheGeometry(botPoints, 60), false)
     const botMat = new THREE.MeshPhysicalMaterial({
       map: botBunPBR.map,
       roughnessMap: botBunPBR.roughnessMap,
@@ -729,17 +837,19 @@ export function Burger3D() {
 
     // 2. Glossy Spicy Mayo Sauce Layer
     const mayoLayer = addLayer(-0.56, -0.34)
-    const mayoGeo = new THREE.TorusGeometry(1.18, 0.2, 22, 72)
+    const mayoGeo = new THREE.TorusGeometry(1.18, 0.2, 14, 80)
     mayoGeo.rotateX(Math.PI / 2)
     const mPos = mayoGeo.attributes.position
     for (let i = 0; i < mPos.count; i++) {
       const x = mPos.getX(i)
       const z = mPos.getZ(i)
       const a = Math.atan2(z, x)
-      const drip = Math.sin(a * 6) * 0.07 + Math.cos(a * 11) * 0.035
-      mPos.setX(i, x * (1 + drip * 0.35))
-      mPos.setZ(i, z * (1 + drip * 0.35))
-      mPos.setY(i, mPos.getY(i) * 0.56 + Math.sin(a * 8) * 0.035)
+      const radius = Math.hypot(x, z)
+      const crest = 0.52 + 0.19*Math.sin(3*a + 0.4) + 0.13*Math.cos(5*a - 1.1)
+      const bead = (radius - 1.18) * (0.64 + crest*0.46)
+      const pooling = 1.14 + 0.09*Math.sin(3*a+0.6) - 0.042*Math.cos(4*a) + bead
+      const dip = (0.5 + 0.5*Math.cos(a - 1.05))**32 + 0.6*(0.5 + 0.5*Math.cos(a + 1.42))**41
+      mPos.setXYZ(i, Math.cos(a)*pooling, mPos.getY(i)*0.57 + 0.036*Math.sin(a*5) - 0.10*dip, Math.sin(a)*pooling)
     }
     mayoGeo.computeVertexNormals()
     const mayoMat = new THREE.MeshPhysicalMaterial({
@@ -748,13 +858,13 @@ export function Burger3D() {
       normalScale: new THREE.Vector2(0.35, 0.35),
       roughness: 0.26,
       metalness: 0.0,
-      clearcoat: 0.62,
+      clearcoat: 0.28,
       clearcoatRoughness: 0.18,
     })
     const mayoMesh = new THREE.Mesh(mayoGeo, mayoMat)
     mayoMesh.castShadow = true
     mayoMesh.receiveShadow = true
-    const mayoCoreGeo = new THREE.CylinderGeometry(1.2, 1.2, 0.14, 42)
+    const mayoCoreGeo = new THREE.CylinderGeometry(1.09, 1.09, 0.10, 42)
     const mayoCore = new THREE.Mesh(mayoCoreGeo, mayoMat)
     mayoCore.receiveShadow = true
     mayoLayer.add(mayoMesh, mayoCore)
@@ -765,29 +875,34 @@ export function Burger3D() {
     const pattyGeo = buildOrganicPatty()
     const pattyMat = new THREE.MeshPhysicalMaterial({
       map: paneerPBR.map,
+      vertexColors: true,
       roughnessMap: paneerPBR.roughnessMap,
       normalMap: paneerPBR.normalMap,
-      normalScale: new THREE.Vector2(1.45, 1.45),
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughness: 0.96,
       metalness: 0.0,
       sheen: 0.12,
       sheenColor: new THREE.Color('#ffbe78'),
     })
     const pattyMesh = new THREE.Mesh(pattyGeo, pattyMat)
-    pattyMesh.rotation.y = 0.22
+    pattyMesh.rotation.y = 0.26
+    pattyMesh.position.set(0.05, 0, 0.025)
     pattyMesh.castShadow = true
     pattyMesh.receiveShadow = true
+    const flakes = makeCoating(isCoarse)
+    pattyMesh.add(flakes)
     paneerLayer.add(pattyMesh)
+    disposables.push(flakes.geometry, flakes.material, flakes)
     disposables.push(pattyGeo, pattyMat)
 
     // 4. Glossy Juicy Tomato Slices (3 overlapping)
-    const tomatoLayer = addLayer(0.11, 0.22)
+    const tomatoLayer = addLayer(0.045, 0.22)
     const tomatoGeo = new THREE.CylinderGeometry(0.68, 0.7, 0.115, 42)
     const tomatoSideMat = new THREE.MeshPhysicalMaterial({
-      color: '#a8180c',
+      color: '#a62912',
       roughness: 0.24,
       metalness: 0.0,
-      clearcoat: 0.72,
+      clearcoat: 0.16,
       clearcoatRoughness: 0.14,
     })
     const tomatoMat = new THREE.MeshPhysicalMaterial({
@@ -796,12 +911,12 @@ export function Burger3D() {
       normalScale: new THREE.Vector2(0.55, 0.55),
       roughness: 0.2,
       metalness: 0.0,
-      clearcoat: 0.78,
+      clearcoat: 0.21,
       clearcoatRoughness: 0.12,
     })
     const tomatoPositions: [number, number, number, number][] = [
-      [-0.55, 0.02, 0.36, 0.08],
-      [0.52, 0.0, 0.28, -0.07],
+      [-0.61, 0.018, 0.40, 0.10],
+      [0.565, 0.0, 0.36, -0.07],
       [0.02, -0.01, -0.46, 0.03],
     ]
     tomatoPositions.forEach(([x, y, z, rz]) => {
@@ -815,9 +930,10 @@ export function Burger3D() {
     disposables.push(tomatoGeo, tomatoSideMat, tomatoMat)
 
     // 5. Crisp Purple-White Red Onion Rings (4 fanned out)
-    const onionLayer = addLayer(0.24, 0.48)
-    const onionGeo = new THREE.TorusGeometry(0.5, 0.056, 18, 48)
+    const onionLayer = addLayer(0.14, 0.48)
+    const onionGeo = new THREE.TorusGeometry(0.55, 0.064, 10, 42)
     onionGeo.rotateX(Math.PI / 2)
+    onionGeo.scale(1.04, 0.82, 0.86)
     const onionMat = new THREE.MeshPhysicalMaterial({
       map: onionTex,
       roughness: 0.26,
@@ -826,8 +942,8 @@ export function Burger3D() {
       clearcoatRoughness: 0.2,
     })
     const onionConfigs: [number, number, number, number][] = [
-      [-0.42, 0.0, 0.38, 0.12],
-      [0.4, 0.04, 0.32, -0.1],
+      [-0.44, 0.0, 0.53, 0.095],
+      [0.42, 0.03, 0.485, -0.13],
       [-0.08, 0.06, -0.25, 0.06],
       [0.14, 0.01, 0.52, -0.08],
     ]
@@ -841,8 +957,8 @@ export function Burger3D() {
     })
     disposables.push(onionGeo, onionMat)
 
-    // 6. Multi-layer Ruffled Green Lettuce (3 staggered leaves)
-    const lettuceLayer = addLayer(0.38, 0.74)
+    // 6. Overlapping, hand-folded lettuce leaves
+    const lettuceLayer = addLayer(0.235, 0.74)
     const lettuceMat = new THREE.MeshPhysicalMaterial({
       map: lettucePBR.map,
       normalMap: lettucePBR.normalMap,
@@ -854,41 +970,42 @@ export function Burger3D() {
       sheenRoughness: 0.5,
       side: THREE.DoubleSide,
     })
-    const leaf1 = buildRuffledLettuce(lettuceMat, 0.4, 1.54)
-    const leaf2 = buildRuffledLettuce(lettuceMat, 2.3, 1.46)
-    leaf2.position.y = 0.055
-    leaf2.rotation.y = 0.78
-    const leaf3 = buildRuffledLettuce(lettuceMat, 4.1, 1.38)
-    leaf3.position.y = 0.095
-    leaf3.rotation.y = 2.05
-    lettuceLayer.add(leaf1, leaf2, leaf3)
-    disposables.push(leaf1.geometry, leaf2.geometry, leaf3.geometry, lettuceMat)
+    const blades = [1.57, 1.53, 1.59, 1.50, 1.56].map((radius, i) => {
+      const phase = i * 1.79 + 0.35
+      const leaf = buildRuffledLettuce(lettuceMat, phase, radius)
+      leaf.rotation.y = i * Math.PI * 2 / 5 + 0.25
+      leaf.position.y = i * 0.012 - 0.018
+      return leaf
+    })
+    lettuceLayer.add(...blades)
+    disposables.push(...blades.map(leaf => leaf.geometry), lettuceMat)
 
     // 7. Glazed Top Brioche Dome Bun + Teardrop Instanced Sesame Seeds
-    const topLayer = addLayer(0.55, 1.02)
+    const topLayer = addLayer(0.315, 1.02)
     const topPoints: THREE.Vector2[] = [
       new THREE.Vector2(0, 0),
       new THREE.Vector2(1.36, 0),
       new THREE.Vector2(1.45, 0.1),
-      new THREE.Vector2(1.43, 0.24),
+      new THREE.Vector2(1.42, 0.20),
     ]
     for (let i = 1; i <= 20; i++) {
       const t = i / 20
       const angle = t * (Math.PI / 2)
-      const r = Math.cos(angle) * 1.43
-      const y = 0.24 + Math.sin(angle) * 0.88
+      const r = Math.cos(angle) * 1.42
+      const y = 0.20 + Math.sin(angle) * 0.77
       topPoints.push(new THREE.Vector2(r, y))
     }
-    const topGeo = new THREE.LatheGeometry(topPoints, 64)
+    const topGeo = proofBun(new THREE.LatheGeometry(topPoints, 64), true)
     const topMat = new THREE.MeshPhysicalMaterial({
+      color: '#edc39c',
       map: topBunPBR.map,
       roughnessMap: topBunPBR.roughnessMap,
       normalMap: topBunPBR.normalMap,
       normalScale: new THREE.Vector2(0.52, 0.52),
       roughness: 0.78,
       metalness: 0.0,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.34,
+      clearcoat: 0.24,
+      clearcoatRoughness: 0.44,
       sheen: 0.16,
       sheenColor: new THREE.Color('#ffd39a'),
     })
@@ -898,7 +1015,7 @@ export function Burger3D() {
     topLayer.add(topMesh)
 
     // Teardrop sesame seeds with natural toasted color variation
-    const seedCount = 112
+    const seedCount = isCoarse ? 72 : 94
     const seedProfile = [
       new THREE.Vector2(0, -0.056),
       new THREE.Vector2(0.022, -0.04),
@@ -907,12 +1024,12 @@ export function Burger3D() {
       new THREE.Vector2(0.009, 0.052),
       new THREE.Vector2(0, 0.058),
     ]
-    const seedGeo = new THREE.LatheGeometry(seedProfile, 10)
+    const seedGeo = new THREE.LatheGeometry(seedProfile, 8)
     seedGeo.rotateX(Math.PI / 2)
     seedGeo.scale(1, 0.45, 1)
     const seedMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 0.48,
+      color: '#e6bb92',
+      roughness: 0.68,
       metalness: 0.02,
     })
     const seeds = new THREE.InstancedMesh(seedGeo, seedMat, seedCount)
@@ -920,29 +1037,24 @@ export function Burger3D() {
     const dummy = new THREE.Object3D()
     const seedColor = new THREE.Color()
     const rng = createRng(707)
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5))
+    const tangent = new THREE.Vector3()
     const up = new THREE.Vector3(0, 1, 0)
     const posVec = new THREE.Vector3()
     const normVec = new THREE.Vector3()
     const seedPalette = ['#f8e0ad', '#f0cf8f', '#e5ba72', '#fcefcd']
     for (let i = 0; i < seedCount; i++) {
-      const frac = (i + 0.5) / seedCount
-      const polar = Math.acos(1 - frac * 0.72)
-      const azimuth = i * goldenAngle + (rng() - 0.5) * 0.22
-      const r = Math.sin(polar) * 1.425
-      const y = 0.24 + Math.cos(polar) * 0.88
-      posVec.set(Math.cos(azimuth) * r, y, Math.sin(azimuth) * r)
-      normVec
-        .set(
-          (Math.cos(azimuth) * Math.sin(polar)) / 1.425,
-          Math.cos(polar) / 0.88,
-          (Math.sin(azimuth) * Math.sin(polar)) / 1.425
-        )
-        .normalize()
-      dummy.position.copy(posVec).addScaledVector(normVec, 0.004)
+      // Seed clusters are densest on the crown, with irregular gaps from hand scattering.
+      const polar = Math.acos(1 - rng()*0.84)
+      const azimuth = rng() * Math.PI * 2
+      crownPoint(polar, azimuth, posVec)
+      crownPoint(polar + 0.002, azimuth, normVec).sub(posVec)
+      crownPoint(polar, azimuth + 0.002, tangent).sub(posVec)
+      normVec.crossVectors(tangent, normVec).normalize()
+      if (normVec.y < 0) normVec.negate()
+      dummy.position.copy(posVec).addScaledVector(normVec, 0.001)
       dummy.quaternion.setFromUnitVectors(up, normVec)
       dummy.rotateY(rng() * Math.PI * 2)
-      const s = 0.85 + rng() * 0.34
+      const s = 0.71 + rng() * 0.54
       dummy.scale.set(s, s, s)
       dummy.updateMatrix()
       seeds.setMatrixAt(i, dummy.matrix)
@@ -966,7 +1078,7 @@ export function Burger3D() {
     })
     ro.observe(container)
 
-    let visible = true
+    let visible = false
     let rafId = 0
     let lastTime = performance.now()
     let elapsed = 0
@@ -1039,8 +1151,6 @@ export function Burger3D() {
       dragging = false
     })
 
-    startLoop()
-
     return () => {
       disposed = true
       if (rafId) cancelAnimationFrame(rafId)
@@ -1059,7 +1169,7 @@ export function Burger3D() {
         container.removeChild(renderer.domElement)
       }
     }
-  }, [])
+  }, [failed])
 
   if (failed) {
     return (

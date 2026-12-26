@@ -1,14 +1,10 @@
 import type { MetadataRoute } from 'next'
+import { siteUrl } from '@/lib/cafe-search'
 
 export const dynamic = 'force-static'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    {
-      url: 'https://coffeio.pages.dev/',
-      lastModified: new Date('2026-12-26'),
-      changeFrequency: 'weekly',
-      priority: 1,
-    },
-  ]
+  // Only the homepage is a separate indexable page. Tab hashes are not URLs
+  // for the sitemap. Omit lastModified until a real revision timestamp exists.
+  return [{ url: siteUrl }]
 }

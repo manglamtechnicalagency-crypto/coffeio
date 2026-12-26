@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import type { MenuCategoryId } from '@/lib/menu'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowRight,
@@ -277,7 +278,7 @@ function ScratchCanvas({
 export function CafeQuiz({
   onOpenMenuCategory,
 }: {
-  onOpenMenuCategory: (category: string) => void
+  onOpenMenuCategory: (category: MenuCategoryId) => void
 }) {
   const isClient = useSyncExternalStore(
     subscribeNoop,
@@ -526,12 +527,6 @@ export function CafeQuiz({
     setFeedback(`Daily perk unlocked: ${dailyPerk.title}. Code ${dailyPerk.code}. Plus 15 points!`)
   }
 
-  function handleViewInMenu(category: string) {
-    onOpenMenuCategory(category)
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    document.getElementById('menu')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })
-  }
-
   const currentMood = moodQuestions[moodStep]
   const currentTrivia = questions[triviaStep]
   const matched = sipResult ? sipResults[sipResult] : null
@@ -659,8 +654,10 @@ export function CafeQuiz({
                     <strong>Best pairing:</strong> {matched.pairing}
                   </p>
                   <div className="flex flex-wrap gap-3 mt-5">
-                    <Button onClick={() => handleViewInMenu(matched.category)}>
-                      See on menu <ArrowRight aria-hidden />
+                    <Button asChild>
+                      <a href="#menu" onClick={() => onOpenMenuCategory(matched.category)}>
+                        See on menu <ArrowRight aria-hidden />
+                      </a>
                     </Button>
                     <Button
                       variant="outline"
@@ -823,7 +820,7 @@ export function CafeQuiz({
                 className="scratch-card"
                 style={{ backgroundColor: dailyPerk.color }}
               >
-                <div className="scratch-reward">
+                <div className="scratch-reward" aria-hidden={!scratchRevealed}>
                   <p className="quiz-kicker">Today’s café pick · +15 pts</p>
                   <h3>{dailyPerk.title}</h3>
                   <p className="scratch-code">{dailyPerk.code}</p>

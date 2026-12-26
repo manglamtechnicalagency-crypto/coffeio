@@ -1,12 +1,12 @@
 'use client'
 
 import Image from 'next/image'
+import { createDishRenderer } from '@/lib/dish-renderer'
 import { useEffect, useRef, useState } from 'react'
 import { Layers, RotateCcw } from 'lucide-react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 function createRng(seed: number) {
   let a = seed >>> 0
@@ -81,161 +81,107 @@ function heightToNormal(heightCanvas: HTMLCanvasElement, strength: number): THRE
   return tex
 }
 
-function makeCrustPBR(size = 512) {
+// Tiny, seeded pastry surfaces; colour maps are sRGB and bump/roughness maps stay linear.
+function makeCrustPBR(size: number) {
   const c = document.createElement('canvas')
-  c.width = size
-  c.height = size
+  c.width = c.height = size
   const ctx = c.getContext('2d')!
   const hc = document.createElement('canvas')
-  hc.width = size
-  hc.height = size
+  hc.width = hc.height = size
   const hctx = hc.getContext('2d')!
   const rc = document.createElement('canvas')
-  rc.width = size
-  rc.height = size
+  rc.width = rc.height = size
   const rctx = rc.getContext('2d')!
-
-  ctx.fillStyle = '#8b4312'
-  ctx.fillRect(0, 0, size, size)
-  hctx.fillStyle = '#707070'
-  hctx.fillRect(0, 0, size, size)
-  rctx.fillStyle = '#dcdcdc'
-  rctx.fillRect(0, 0, size, size)
-
   const rng = createRng(501)
-  for (let i = 0; i < 4200; i++) {
-    const x = rng() * size
-    const y = rng() * size
-    const r = 1.0 + rng() * 3.8
-    const p = rng()
-    if (p < 0.35) ctx.fillStyle = '#b45e1c'
-    else if (p < 0.65) ctx.fillStyle = '#6c300a'
-    else if (p < 0.88) ctx.fillStyle = '#cf7c2e'
-    else ctx.fillStyle = '#4f2005'
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.fill()
-
-    const hv = Math.floor(45 + rng() * 205)
-    hctx.fillStyle = `rgb(${hv},${hv},${hv})`
-    hctx.beginPath()
-    hctx.arc(x, y, r * 1.15, 0, Math.PI * 2)
-    hctx.fill()
-
-    const rv = Math.floor(175 + rng() * 72)
-    rctx.fillStyle = `rgb(${rv},${rv},${rv})`
-    rctx.beginPath()
-    rctx.arc(x, y, r, 0, Math.PI * 2)
-    rctx.fill()
+  ctx.fillStyle = '#8f552e'; ctx.fillRect(0, 0, size, size)
+  hctx.fillStyle = '#606060'; hctx.fillRect(0, 0, size, size)
+  rctx.fillStyle = '#e0e0e0'; rctx.fillRect(0, 0, size, size)
+  const tones = ['#7b451e', '#a45d2f', '#c18a48', '#d3a261', '#69391e', '#96592b']
+  const unit = size / 256
+  // Brittle angular flakes embedded in a compact sandy base, not uniformly round dots.
+  for (let i = 0; i < 4100; i++) {
+    const x = rng() * size, y = rng() * size
+    const r = (0.85 + Math.pow(rng(), 2.5) * 5.2) * unit
+    const angle = rng() * Math.PI
+    const aspect = 0.48 + rng() * 0.55
+    const shade = Math.round(55 + rng() * 160)
+    const gloss = Math.round(176 + rng() * 64)
+    const path = new Path2D()
+    for (let j = 0; j < 5; j++) {
+      const a = j * Math.PI * 0.4, rr = r * (0.72 + rng() * 0.35)
+      const dx = rr * Math.cos(a), dy = rr * aspect * Math.sin(a)
+      const px = x + dx * Math.cos(angle) - dy * Math.sin(angle)
+      const py = y + dx * Math.sin(angle) + dy * Math.cos(angle)
+      if (j === 0) path.moveTo(px, py)
+      else path.lineTo(px, py)
+    }
+    path.closePath()
+    ctx.fillStyle = tones[Math.floor(rng() * tones.length)]; ctx.fill(path)
+    hctx.fillStyle = `rgb(${shade},${shade},${shade})`; hctx.fill(path)
+    rctx.fillStyle = `rgb(${gloss},${gloss},${gloss})`; rctx.fill(path)
   }
-  const map = new THREE.CanvasTexture(c)
+  const map = new THREE.CanvasTexture(c), roughnessMap = new THREE.CanvasTexture(rc)
   map.colorSpace = THREE.SRGBColorSpace
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.repeat.set(1.6, 1.6)
-  const roughnessMap = new THREE.CanvasTexture(rc)
-  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping
-  roughnessMap.repeat.set(1.6, 1.6)
-  const normalMap = heightToNormal(hc, 4.6)
-  normalMap.repeat.set(1.6, 1.6)
+  const normalMap = heightToNormal(hc, 2.3)
+  for (const tex of [map, normalMap, roughnessMap]) tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   return { map, roughnessMap, normalMap }
 }
 
-function makeCreamPBR(size = 512) {
+function makeCreamPBR(size: number) {
   const c = document.createElement('canvas')
-  c.width = size
-  c.height = size
+  c.width = c.height = size
   const ctx = c.getContext('2d')!
   const hc = document.createElement('canvas')
-  hc.width = size
-  hc.height = size
+  hc.width = hc.height = size
   const hctx = hc.getContext('2d')!
-
-  const g = ctx.createLinearGradient(0, 0, 0, size)
-  g.addColorStop(0.0, '#e5bc78')
-  g.addColorStop(0.28, '#f5dea6')
-  g.addColorStop(0.75, '#fae8ba')
-  g.addColorStop(1.0, '#e7c688')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, size, size)
-
-  hctx.fillStyle = '#808080'
-  hctx.fillRect(0, 0, size, size)
-
-  const rng = createRng(602)
-  // Soft aerated cream-cheese texture & tiny vanilla bean specks
-  for (let i = 0; i < 1900; i++) {
-    const x = rng() * size
-    const y = rng() * size
-    const r = 0.8 + rng() * 3.0
-    const air = rng() > 0.35
-    ctx.fillStyle = air ? 'rgba(255,250,235,0.22)' : 'rgba(218,176,108,0.16)'
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.fill()
-
-    hctx.fillStyle = air ? 'rgba(165,165,165,0.38)' : 'rgba(95,95,95,0.38)'
-    hctx.beginPath()
-    hctx.arc(x, y, r, 0, Math.PI * 2)
-    hctx.fill()
+  // Fine curd and infrequent tear-shaped pockets on an ivory cut surface.
+  ctx.fillStyle = '#edd9ab'; ctx.fillRect(0, 0, size, size)
+  hctx.fillStyle = '#b0b0b0'; hctx.fillRect(0, 0, size, size)
+  const rng = createRng(602), unit = size / 256
+  for (let i = 0; i < 2200; i++) {
+    const x = rng() * size, y = rng() * size
+    const r = (0.3 + Math.pow(rng(), 5) * 4) * unit
+    const aspect = 0.28 + rng() * 0.73, tilt = (rng() - 0.5) * 1.8
+    const height = r * aspect
+    // The pale lower edge and darker pocket read as a concavity, not a vanilla dot.
+    ctx.fillStyle = 'rgba(255,248,216,0.62)'
+    ctx.beginPath(); ctx.ellipse(x, y + height * 0.43, r * 1.06, height, tilt, 0, 2 * Math.PI); ctx.fill()
+    const cavity = rng() < 0.13 ? 'rgba(154,113,65,0.53)' : 'rgba(184,146,92,0.29)'
+    ctx.fillStyle = cavity
+    ctx.beginPath(); ctx.ellipse(x, y, r, height, tilt, 0, 2 * Math.PI); ctx.fill()
+    hctx.fillStyle = 'rgba(36,36,36,0.62)'
+    hctx.beginPath(); hctx.ellipse(x, y, r, height, tilt, 0, 2 * Math.PI); hctx.fill()
   }
-  for (let i = 0; i < 160; i++) {
-    ctx.fillStyle = 'rgba(105,65,24,0.26)'
-    ctx.beginPath()
-    ctx.arc(rng() * size, rng() * size, 0.7 + rng() * 0.9, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  const map = new THREE.CanvasTexture(c)
-  map.colorSpace = THREE.SRGBColorSpace
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace
   map.wrapS = map.wrapT = THREE.RepeatWrapping
-  const normalMap = heightToNormal(hc, 1.9)
-  return { map, normalMap }
+  return { map, normalMap: heightToNormal(hc, 2.0) }
 }
 
-function makeCaramelPBR(size = 512) {
+function makeCaramelPBR(size: number) {
   const c = document.createElement('canvas')
-  c.width = size
-  c.height = size
+  c.width = c.height = size
   const ctx = c.getContext('2d')!
   const hc = document.createElement('canvas')
-  hc.width = size
-  hc.height = size
+  hc.width = hc.height = size
   const hctx = hc.getContext('2d')!
-
   const g = ctx.createLinearGradient(0, 0, size, size)
-  g.addColorStop(0.0, '#b85c10')
-  g.addColorStop(0.45, '#994208')
-  g.addColorStop(0.85, '#b0550e')
-  g.addColorStop(1.0, '#7c3204')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, size, size)
-
-  hctx.fillStyle = '#808080'
-  hctx.fillRect(0, 0, size, size)
-
-  // Spread-knife swirl bands across the caramel glaze
-  for (let i = 0; i < 24; i++) {
-    const y0 = (i / 24) * size
-    ctx.strokeStyle = i % 2 === 0 ? 'rgba(244,162,74,0.22)' : 'rgba(122,48,6,0.2)'
-    ctx.lineWidth = 8 + (i % 4) * 5
-    ctx.beginPath()
-    ctx.moveTo(0, y0)
-    ctx.bezierCurveTo(size * 0.3, y0 + 28, size * 0.65, y0 - 24, size, y0 + 14)
-    ctx.stroke()
-
-    hctx.strokeStyle = i % 2 === 0 ? 'rgba(210,210,210,0.45)' : 'rgba(65,65,65,0.45)'
-    hctx.lineWidth = 8 + (i % 4) * 5
-    hctx.beginPath()
-    hctx.moveTo(0, y0)
-    hctx.bezierCurveTo(size * 0.3, y0 + 28, size * 0.65, y0 - 24, size, y0 + 14)
-    hctx.stroke()
+  g.addColorStop(0, '#91501d'); g.addColorStop(0.48, '#ad6327'); g.addColorStop(1, '#834419')
+  ctx.fillStyle = g; ctx.fillRect(0, 0, size, size)
+  hctx.fillStyle = '#929292'; hctx.fillRect(0, 0, size, size)
+  // Broad overlapping spatula swipes. Curves break up rather than striping the whole cut.
+  const rng = createRng(412)
+  for (let i = 0; i < 12; i++) {
+    const y = (i + rng()) * size / 12, x = rng() * size * 0.55 - size * 0.20
+    const w = size * (0.21 + rng() * 0.58), lift = (rng() - 0.23) * size * 0.16
+    const path = new Path2D()
+    path.moveTo(x, y); path.bezierCurveTo(x + w * 0.22, y - lift, x + w * 0.61, y - lift, x + w, y + 0.018 * size)
+    ctx.lineCap = hctx.lineCap = 'round'
+    ctx.strokeStyle = 'rgba(229,150,77,0.15)'; ctx.lineWidth = size * 0.014; ctx.stroke(path)
+    hctx.strokeStyle = 'rgba(208,208,208,0.47)'; hctx.lineWidth = size * 0.012; hctx.stroke(path)
   }
-
-  const map = new THREE.CanvasTexture(c)
-  map.colorSpace = THREE.SRGBColorSpace
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace
   map.wrapS = map.wrapT = THREE.RepeatWrapping
-  const normalMap = heightToNormal(hc, 2.8)
-  return { map, normalMap }
+  return { map, normalMap: heightToNormal(hc, 1.9) }
 }
 
 function makeBiscuitFacePBR() {
@@ -318,21 +264,15 @@ function makeBiscuitFacePBR() {
     hctx.stroke()
   }
 
-  // Inner embossed frame rectangle
-  ctx.strokeStyle = 'rgba(92,36,6,0.52)'
-  ctx.lineWidth = 10
-  ctx.strokeRect(48, 44, w - 96, h - 88)
-  ctx.strokeStyle = 'rgba(252,202,130,0.42)'
-  ctx.lineWidth = 5
-  ctx.strokeRect(56, 52, w - 112, h - 104)
-
-  hctx.strokeStyle = '#383838'
-  hctx.lineWidth = 10
-  hctx.strokeRect(48, 44, w - 96, h - 88)
-  hctx.strokeStyle = '#e0e0e0'
-  hctx.lineWidth = 6
-  hctx.strokeRect(56, 52, w - 112, h - 104)
-
+  // Pressed, rounded inset follows the biscuit shoulders (no synthetic lettering).
+  for (const [surface, dark, light] of [
+    [ctx, '#914d24', '#e19b50'], [hctx, '#555555', '#afafaf'],
+  ] as const) {
+    surface.lineWidth = 7; surface.strokeStyle = dark
+    surface.beginPath(); surface.roundRect(50, 39, w - 100, h - 78, 28); surface.stroke()
+    surface.lineWidth = 3; surface.strokeStyle = light
+    surface.beginPath(); surface.roundRect(54, 43, w - 108, h - 86, 23); surface.stroke()
+  }
   const map = new THREE.CanvasTexture(c)
   map.colorSpace = THREE.SRGBColorSpace
   const normalMap = heightToNormal(hc, 4.2)
@@ -353,55 +293,108 @@ function makeShadowTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c)
 }
 
-function buildWedgeGeometry(
-  radius: number,
-  angle: number,
-  depth: number,
-  bevelSize: number,
-  bevelThickness: number,
-  roughAmount = 0,
-  swirlTop = false
-): THREE.BufferGeometry {
-  const shape = new THREE.Shape()
-  const half = angle / 2
-  shape.moveTo(0, 0)
-  shape.absarc(0, 0, radius, -half, half, false)
-  shape.lineTo(0, 0)
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: bevelSize > 0,
-    bevelThickness,
-    bevelSize,
-    bevelSegments: 4,
-    curveSegments: 36,
-  })
-  // Rotate so the wedge sits flat on XZ with tip at (-radius*0.48, 0, 0)
-  geo.rotateX(-Math.PI / 2)
-  geo.translate(-radius * 0.45, 0, 0)
+type PastryLayer = 'crust' | 'cream' | 'glaze'
 
-  if (roughAmount > 0 || swirlTop) {
-    const pos = geo.attributes.position
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i)
-      const y = pos.getY(i)
-      const z = pos.getZ(i)
-      let nx = x
-      let ny = y
-      let nz = z
-      if (roughAmount > 0) {
-        const n = (noise3(x * 4.5 + 3.1, y * 5.2, z * 4.5 + 8.7) - 0.5) * roughAmount
-        nx += n
-        ny += n * 0.45
-        nz += n
-      }
-      if (swirlTop && y > depth * 0.55) {
-        const wave = Math.sin(x * 4.8 + z * 3.1) * 0.028 + Math.cos(z * 6.2 - x * 2.4) * 0.018
-        ny += wave
-      }
-      pos.setXYZ(i, nx, ny, nz)
-    }
-    geo.computeVertexNormals()
+// A cut sector of a round cake. Independent cap/side UVs keep crumb size consistent
+// and give a sharp change of normal at each knife-cut edge without extra meshes.
+function buildWedgeGeometry(radius: number, angle: number, height: number, kind: PastryLayer) {
+  const geo = new THREE.BufferGeometry()
+  const xyz: number[] = [], uv: number[] = [], indices: number[] = []
+  const n = 24, m = 12, half = angle * 0.5
+  const point = (t: number, a: number) => {
+    const r = radius * (0.018 + 0.982 * t)
+    const x = r * Math.cos(a) - radius * 0.45, z = r * Math.sin(a)
+    const edge = Math.pow(t, 4)
+    const wobble = (noise3(x * 6.8, 3.1, z * 6.4) - 0.5) * (kind === 'crust' ? 0.030 : 0.011)
+    return { x: x + edge * wobble, z: z + wobble * Math.sin(a) }
   }
+  const surfaceY = (x: number, z: number, t: number, isTop: boolean) => {
+    const noise = noise3(x * 4.3 + 7, 1.1, z * 6.1) - 0.5
+    if (kind === 'glaze') {
+      // A stretched knife ridge in the spread and small sags at the uncut outer rim.
+      if (!isTop) return -0.008 - Math.pow(t, 11) * (0.025 + Math.pow(0.5 + 0.5 * Math.sin(z * 12.5 + x * 4.1), 5) * 0.094)
+      return height + noise * 0.021 + 0.013 * Math.sin(z * 7.6 - x * 3.1 + 0.8 * Math.sin(x * 2.3))
+    }
+    return (isTop ? height : 0) + noise * (kind === 'crust' ? 0.037 : 0.014)
+  }
+  const add = (x: number, y: number, z: number, u: number, v: number) => {
+    const idx = xyz.length / 3; xyz.push(x, y, z); uv.push(u,v); return idx
+  }
+  const tri = (a: number, b: number, c: number, d: number, flip = false) => {
+    if (flip) indices.push(a,c,b, b,c,d)
+    else indices.push(a,b,c, b,d,c)
+  }
+  // Two smoothly tessellated surfaces. Unlike a triangulated flat ngon, the glaze
+  // catches an uninterrupted ribbon of changing light as the user rotates the model.
+  for (const top of [false, true]) {
+    const offset = xyz.length / 3
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+      const t = i / n, p = point(t, angle * (j / m - 0.5))
+      add(p.x, surfaceY(p.x, p.z, t, top), p.z, p.x / radius + 0.45, 0.5 + p.z / (2 * radius * Math.sin(half)))
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const k = offset + i * (m + 1) + j
+      tri(k, k + m + 1, k + 1, k + m + 2, top)
+    }
+  }
+  const bevel = kind === 'glaze' ? 0.018 : kind === 'crust' ? 0.012 : 0.009
+  // Slightly fuller midsection for the baked filling, and a rolled lip on the spread.
+  const rings = [0, 0.075, 0.22, 0.52, 0.84, 0.95, 1]
+  const sides: [number, (k: number) => [number,number]][] = [
+    [n, k => [k / n, -half]], [m, k => [1, -half + angle * k / m]],
+    [n, k => [1 - k / n, half]], [m, k => [0, half - angle * k / m]],
+  ]
+  for (const [steps, sample] of sides) {
+    const off = xyz.length / 3
+    let distance = 0, last: { x: number; z: number } | undefined
+    for (let i = 0; i <= steps; i++) {
+      const [t, a] = sample(i), p = point(t, a)
+      if (last) distance += Math.hypot(p.x - last.x, p.z - last.z)
+      last = p
+      const lo = surfaceY(p.x,p.z,t,false), hi = surfaceY(p.x,p.z,t,true)
+      for (const f of rings) {
+        const belly = Math.min(1, 4.4 * Math.min(f,1-f))
+        const bump = (bevel + (kind === 'crust' ? 0.016 : 0.008) * (noise3(p.x*8, f*9, p.z*6)-0.5)) * belly
+        const x = p.x + (p.x - 0.23) * bump, z = p.z * (1 + bump)
+        const y = lo + f * (hi-lo)
+        const freq = kind === 'crust' ? 1.03 : 0.92
+        add(x,y,z,distance * freq, y * freq)
+      }
+    }
+    for (let i=0;i<steps;i++) for (let j=0;j<rings.length-1;j++) {
+      const k=off+i*rings.length+j
+      tri(k,k+rings.length,k+1,k+rings.length+1,true)
+    }
+  }
+  geo.setIndex(indices)
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
+  geo.computeVertexNormals()
+  return geo
+}
+
+function buildBiscuitGeometry() {
+  const w = 1.30, h = 0.72, thickness = 0.136
+  const shape = new THREE.Shape()
+  // Sample a rounded rectangle by arc length so the baked scallops never bunch
+  // up at corners. Z both sides of the centreline makes the garnish double-sided.
+  const rim = new THREE.Shape(), corner = 0.13, a = w / 2, b = h / 2
+  rim.moveTo(-a + corner, -b); rim.lineTo(a-corner,-b); rim.absarc(a-corner,-b+corner,corner,-Math.PI/2,0,false)
+  rim.lineTo(a,b-corner); rim.absarc(a-corner,b-corner,corner,0,Math.PI/2,false)
+  rim.lineTo(-a+corner,b); rim.absarc(-a+corner,b-corner,corner,Math.PI/2,Math.PI,false)
+  rim.lineTo(-a,-b+corner); rim.absarc(-a+corner,-b+corner,corner,Math.PI,1.5*Math.PI,false)
+  const count = 160
+  for (let i=0;i<count;i++) {
+    const t=i/count, p=rim.getPointAt(t), tangent=rim.getTangentAt(t)
+    const flute = 0.010*Math.cos(t*Math.PI*2*35) + 0.002*Math.sin(t*Math.PI*2*11)
+    const x=p.x+tangent.y*flute, y=p.y-tangent.x*flute
+    if (!i) shape.moveTo(x,y); else shape.lineTo(x,y)
+  }
+  shape.closePath()
+  const geo = new THREE.ExtrudeGeometry(shape,{ depth:thickness, bevelEnabled:true, bevelThickness:0.018, bevelSize:0.014, bevelSegments:2, curveSegments:1 })
+  geo.translate(0,0,-thickness/2)
+  const pos=geo.attributes.position, uv=geo.attributes.uv
+  for(let i=0;i<pos.count;i++) uv.setXY(i,0.5+pos.getX(i)/(w+0.036),0.5+pos.getY(i)/(h+0.036))
   return geo
 }
 
@@ -418,16 +411,15 @@ export function Cheesecake3D() {
 
   useEffect(() => {
     const container = mountRef.current
-    if (!container) return
+    if (!container || failed) return
 
-    let renderer: THREE.WebGLRenderer
+    let renderer: THREE.WebGLRenderer | null
     try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance',
-      })
+      renderer = createDishRenderer()
     } catch {
+      renderer = null
+    }
+    if (!renderer) {
       queueMicrotask(() => setFailed(true))
       return
     }
@@ -438,7 +430,7 @@ export function Cheesecake3D() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.75 : 2))
     renderer.setSize(container.clientWidth || 360, container.clientHeight || 360, false)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.06
+    renderer.toneMappingExposure = 0.98
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -457,7 +449,7 @@ export function Cheesecake3D() {
     const roomEnv = new RoomEnvironment()
     const envRT = pmrem.fromScene(roomEnv, 0.04)
     scene.environment = envRT.texture
-    scene.environmentIntensity = 0.78
+    scene.environmentIntensity = 0.57
     roomEnv.dispose()
 
     const camera = new THREE.PerspectiveCamera(
@@ -466,7 +458,7 @@ export function Cheesecake3D() {
       0.1,
       50
     )
-    const defaultCam = new THREE.Vector3(-0.35, 1.95, 5.75)
+    const defaultCam = new THREE.Vector3(0.26, 3.12, 5.72)
     camera.position.copy(defaultCam)
 
     const controls = new OrbitControls(camera, renderer.domElement)
@@ -476,7 +468,7 @@ export function Cheesecake3D() {
     controls.enableZoom = false
     controls.minPolarAngle = Math.PI * 0.16
     controls.maxPolarAngle = Math.PI * 0.76
-    controls.target.set(0.05, 0.18, 0)
+    controls.target.set(0.18, 0.20, 0)
     controls.update()
     // Override OrbitControls inline touchAction so mobile vertical scroll passes through
     renderer.domElement.style.touchAction = 'pan-y'
@@ -488,17 +480,17 @@ export function Cheesecake3D() {
 
     resetViewRef.current = () => {
       camera.position.copy(defaultCam)
-      controls.target.set(0.05, 0.18, 0)
+      controls.target.set(0.18, 0.20, 0)
       controls.update()
       renderer.render(scene, camera)
     }
 
     // Studio 3-point lighting with soft directional shadows
-    const hemi = new THREE.HemisphereLight('#fff9ee', '#9e5628', 0.68)
+    const hemi = new THREE.HemisphereLight('#fff8eb', '#8a694e', 0.38)
     scene.add(hemi)
 
-    const key = new THREE.DirectionalLight('#fff1d4', 2.45)
-    key.position.set(4, 7.5, 4.5)
+    const key = new THREE.DirectionalLight('#fff4e4', 2.16)
+    key.position.set(-3.0, 5.8, 1.3)
     key.castShadow = true
     const shadowRes = isCoarse ? 512 : 1024
     key.shadow.mapSize.set(shadowRes, shadowRes)
@@ -513,12 +505,12 @@ export function Cheesecake3D() {
     key.shadow.radius = 4
     scene.add(key)
 
-    const rim = new THREE.DirectionalLight('#ffd8b5', 1.15)
-    rim.position.set(-5, 3.2, -4)
+    const rim = new THREE.DirectionalLight('#ffe8c9', 1.42)
+    rim.position.set(3.0, 3.4, -4.0)
     scene.add(rim)
 
-    const fill = new THREE.DirectionalLight('#ffe9d2', 0.66)
-    fill.position.set(-3.5, -1, 4)
+    const fill = new THREE.DirectionalLight('#edf1ff', 0.49)
+    fill.position.set(3.2, 1.3, 3.3)
     scene.add(fill)
 
     const textures: THREE.Texture[] = []
@@ -546,7 +538,7 @@ export function Cheesecake3D() {
 
     const root = new THREE.Group()
     // Match appetizing front-three-quarter angle of the reference photo
-    root.rotation.y = 2.68
+    root.rotation.y = 0.96
     scene.add(root)
 
     // Soft contact shadow
@@ -558,7 +550,7 @@ export function Cheesecake3D() {
       depthWrite: false,
     })
     const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat)
-    shadowMesh.position.y = -0.82
+    shadowMesh.position.y = -0.67
     scene.add(shadowMesh)
     disposables.push(shadowGeo, shadowMat)
 
@@ -573,16 +565,16 @@ export function Cheesecake3D() {
     }
 
     const WEDGE_R = 2.75
-    const WEDGE_ANGLE = Math.PI * 0.36 // ~65° classic cheesecake slice
+    const WEDGE_ANGLE = Math.PI * 0.285 // A tapered, hand-cut slice from a round cheesecake.
 
     // 1. Spiced Biscuit Crumb Base
     const crustLayer = addLayer(-0.62, -0.38)
-    const crustGeo = buildWedgeGeometry(WEDGE_R, WEDGE_ANGLE, 0.34, 0.04, 0.03, 0.055, false)
+    const crustGeo = buildWedgeGeometry(WEDGE_R, WEDGE_ANGLE, 0.276, 'crust')
     const crustMat = new THREE.MeshPhysicalMaterial({
       map: crustPBR.map,
       roughnessMap: crustPBR.roughnessMap,
       normalMap: crustPBR.normalMap,
-      normalScale: new THREE.Vector2(1.5, 1.5),
+      normalScale: new THREE.Vector2(0.94, 0.94),
       roughness: 0.96,
       metalness: 0.0,
     })
@@ -604,7 +596,7 @@ export function Cheesecake3D() {
     const dummy = new THREE.Object3D()
     const col = new THREE.Color()
     const rng = createRng(808)
-    const crumbPalette = ['#7d3a0e', '#994e16', '#b86822', '#612a07', '#c4782e']
+    const crumbPalette = ['#975729', '#b8753c', '#cb904b', '#854b23', '#d9a563']
     for (let i = 0; i < 140; i++) {
       const side = rng()
       let x = 0
@@ -620,7 +612,7 @@ export function Cheesecake3D() {
         x = Math.cos(a) * r - WEDGE_R * 0.45 + (rng() - 0.5) * 0.06
         z = Math.sin(a) * r + (rng() - 0.5) * 0.06
       }
-      dummy.position.set(x, rng() * 0.34, z)
+      dummy.position.set(x, rng() * 0.268, z)
       dummy.rotation.set(rng() * Math.PI, rng() * Math.PI, rng() * Math.PI)
       const s = 0.55 + rng() * 0.95
       dummy.scale.set(s * (0.8 + rng() * 0.5), s * 0.8, s * (0.8 + rng() * 0.5))
@@ -635,14 +627,14 @@ export function Cheesecake3D() {
     disposables.push(crustGeo, crustMat, crumbGeo, crumbMat, baseCrumbs)
 
     // 2. Creamy Vanilla Cheesecake Filling
-    const creamLayer = addLayer(-0.24, -0.05)
-    const creamGeo = buildWedgeGeometry(WEDGE_R - 0.01, WEDGE_ANGLE, 0.74, 0.03, 0.03, 0.012, false)
+    const creamLayer = addLayer(-0.347, -0.05)
+    const creamGeo = buildWedgeGeometry(WEDGE_R - 0.012, WEDGE_ANGLE, 0.795, 'cream')
     const creamMat = new THREE.MeshPhysicalMaterial({
-      color: '#ffecc2',
+      color: '#fff7e4',
       map: creamPBR.map,
       normalMap: creamPBR.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.82,
+      normalScale: new THREE.Vector2(0.72, 0.72),
+      roughness: 0.74,
       metalness: 0.0,
       envMapIntensity: 0.42,
       sheen: 0.14,
@@ -656,18 +648,18 @@ export function Cheesecake3D() {
     disposables.push(creamGeo, creamMat)
 
     // 3. Glossy Swirled Biscoff Caramel Glaze Top
-    const caramelLayer = addLayer(0.51, 0.25)
-    const caramelGeo = buildWedgeGeometry(WEDGE_R + 0.035, WEDGE_ANGLE, 0.12, 0.045, 0.04, 0.01, true)
+    const caramelLayer = addLayer(0.444, 0.25)
+    const caramelGeo = buildWedgeGeometry(WEDGE_R + 0.008, WEDGE_ANGLE + 0.004, 0.082, 'glaze')
     const caramelMat = new THREE.MeshPhysicalMaterial({
-      color: '#d97a26',
+      color: '#dcb78e',
       map: caramelPBR.map,
       normalMap: caramelPBR.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      roughness: 0.24,
+      normalScale: new THREE.Vector2(0.40, 0.40),
+      roughness: 0.32,
       metalness: 0.0,
-      envMapIntensity: 0.45,
-      clearcoat: 0.58,
-      clearcoatRoughness: 0.18,
+      envMapIntensity: 0.32,
+      clearcoat: 0.30,
+      clearcoatRoughness: 0.28,
     })
     const caramelMesh = new THREE.Mesh(caramelGeo, caramelMat)
     caramelMesh.castShadow = true
@@ -676,28 +668,52 @@ export function Cheesecake3D() {
     disposables.push(caramelGeo, caramelMat)
 
     // 4. Crushed Biscoff Crumble Mound (concentrated along back crust edge)
-    const crumbleLayer = addLayer(0.62, 0.5)
+    const crumbleLayer = addLayer(0.526, 0.5)
     const topCrumbMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       roughness: 0.88,
       metalness: 0.0,
     })
-    const topCrumbs = new THREE.InstancedMesh(crumbGeo, topCrumbMat, 260)
+    // A compact bank of crushed biscuit sits under the loose flakes; it also
+    // keeps the garnish grounded at low densities on phones.
+    const bankHeight = (r: number, a: number) => {
+      const ridge = Math.max(0, 1 - ((r - 0.85 - 0.024*Math.sin(a*10)) / 0.118) ** 2)
+      const shoulder = Math.max(0, 1 - (a / (WEDGE_ANGLE*0.48)) ** 2)
+      return ridge * shoulder * (0.09 + 0.072*noise3(r*35,a*9,8))
+    }
+    const bed = new THREE.BufferGeometry(), bp: number[]=[], buv: number[]=[], bi: number[]=[]
+    for(let i=0;i<=10;i++) for(let j=0;j<=20;j++) {
+      const a=(j/20-0.5)*WEDGE_ANGLE*0.96
+      const r=0.85 + 0.024*Math.sin(a*10) + (i/10-0.5)*0.236
+      const x=WEDGE_R*Math.cos(a)*r-WEDGE_R*0.45, z=WEDGE_R*Math.sin(a)*r
+      const edge=bankHeight(r,a)
+      bp.push(x,edge-0.012+0.013*Math.sin(z*7.6-x*3.1+0.8*Math.sin(x*2.3)),z)
+      buv.push(x*1.02,z*1.02)
+      if(i<10 && j<20) { const k=i*21+j; bi.push(k,k+1,k+21,k+1,k+22,k+21) }
+    }
+    bed.setIndex(bi); bed.setAttribute('position',new THREE.Float32BufferAttribute(bp,3))
+    bed.setAttribute('uv',new THREE.Float32BufferAttribute(buv,2)); bed.computeVertexNormals()
+    const bedMesh=new THREE.Mesh(bed,crustMat)
+    bedMesh.castShadow=bedMesh.receiveShadow=true; crumbleLayer.add(bedMesh); disposables.push(bed)
+    const count = isCoarse ? 150 : 200
+    const topCrumbs = new THREE.InstancedMesh(crumbGeo, topCrumbMat, count)
     topCrumbs.castShadow = true
     topCrumbs.receiveShadow = true
     const rng2 = createRng(909)
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < count; i++) {
       // Cluster heavily along the back arc where the biscuit stands
-      const rFrac = 0.56 + Math.pow(rng2(), 0.7) * 0.44
+      const rFrac = i % 10 ? 0.72 + rng2() * 0.255 : 0.37 + rng2() * 0.48
       const r = WEDGE_R * rFrac
       const a = (rng2() - 0.5) * WEDGE_ANGLE * 0.96
       const x = Math.cos(a) * r - WEDGE_R * 0.45
       const z = Math.sin(a) * r
-      const moundBoost = Math.pow(rFrac, 3) * (1 - Math.abs(a) / (WEDGE_ANGLE * 0.6)) * 0.24
-      dummy.position.set(x, 0.04 + rng2() * (0.14 + moundBoost), z)
+      // Arrange flakes on the glaze rather than suspending particles above it.
+      const s = 0.48 + Math.pow(rng2(), 1.75) * 1.23
+      const pileHeight = bankHeight(rFrac, a)
+      const swipe = 0.013 * Math.sin(z * 7.6 - x * 3.1 + 0.8 * Math.sin(x * 2.3))
+      dummy.position.set(x, swipe + s * 0.017 + pileHeight, z)
       dummy.rotation.set(rng2() * Math.PI, rng2() * Math.PI, rng2() * Math.PI)
-      const s = 0.5 + rng2() * 1.35
-      dummy.scale.set(s * (0.7 + rng2() * 0.6), s * (0.7 + rng2() * 0.5), s * (0.7 + rng2() * 0.6))
+      dummy.scale.set(s * (1.05 + rng2() * 0.7), s * (0.48 + rng2() * 0.5), s * (0.60 + rng2() * 0.65))
       dummy.updateMatrix()
       topCrumbs.setMatrixAt(i, dummy.matrix)
       col.set(crumbPalette[Math.floor(rng2() * crumbPalette.length)])
@@ -709,8 +725,8 @@ export function Cheesecake3D() {
     disposables.push(topCrumbMat, topCrumbs)
 
     // 5. Standing Embossed Caramelised Biscuit
-    const biscuitLayer = addLayer(1.02, 0.72)
-    const biscuitGeo = new RoundedBoxGeometry(1.52, 0.86, 0.14, 5, 0.035)
+    const biscuitLayer = addLayer(0.83, 0.72)
+    const biscuitGeo = buildBiscuitGeometry()
     const biscuitSideMat = new THREE.MeshStandardMaterial({
       color: '#9e4c14',
       roughness: 0.9,
@@ -723,16 +739,9 @@ export function Cheesecake3D() {
       roughness: 0.84,
       metalness: 0.0,
     })
-    const biscuitMesh = new THREE.Mesh(biscuitGeo, [
-      biscuitSideMat,
-      biscuitSideMat,
-      biscuitSideMat,
-      biscuitSideMat,
-      biscuitFaceMat,
-      biscuitFaceMat,
-    ])
-    biscuitMesh.position.set(WEDGE_R * 0.34, 0.08, -0.05)
-    biscuitMesh.rotation.set(-0.18, 0.42, -0.26)
+    const biscuitMesh = new THREE.Mesh(biscuitGeo, [biscuitFaceMat, biscuitSideMat])
+    biscuitMesh.position.set(WEDGE_R * 0.35, 0.017, -0.12)
+    biscuitMesh.rotation.set(-0.20, -0.59, 0.32)
     biscuitMesh.castShadow = true
     biscuitMesh.receiveShadow = true
     biscuitLayer.add(biscuitMesh)
@@ -750,7 +759,7 @@ export function Cheesecake3D() {
     })
     ro.observe(container)
 
-    let visible = true
+    let visible = false
     let rafId = 0
     let lastTime = performance.now()
     let elapsed = 0
@@ -823,8 +832,6 @@ export function Cheesecake3D() {
       dragging = false
     })
 
-    startLoop()
-
     return () => {
       disposed = true
       if (rafId) cancelAnimationFrame(rafId)
@@ -843,7 +850,7 @@ export function Cheesecake3D() {
         container.removeChild(renderer.domElement)
       }
     }
-  }, [])
+  }, [failed])
 
   if (failed) {
     return (

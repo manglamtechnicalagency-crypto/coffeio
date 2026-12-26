@@ -1,3 +1,5 @@
+import type { MenuCategoryId } from './menu'
+
 export type SipId = 'latte' | 'flat' | 'matcha'
 
 export type MoodOption = {
@@ -20,7 +22,7 @@ export type SipResult = {
   image: string
   alt: string
   color: string
-  category: 'Hot coffee' | 'Cold drinks'
+  category: Extract<MenuCategoryId, 'hot-coffee' | 'cold-drinks'>
   pairing: string
   pairingCategory: 'Food' | 'Desserts'
   vibe: string
@@ -90,7 +92,7 @@ export const sipResults: Record<SipId, SipResult> = {
     image: '/images/latte.webp',
     alt: 'Espresso swirling into milk over ice in a tall glass',
     color: '#b6e3f3',
-    category: 'Cold drinks',
+    category: 'cold-drinks',
     pairing: 'Spicy Paneer Burger',
     pairingCategory: 'Food',
     vibe: 'Cold & smooth',
@@ -103,7 +105,7 @@ export const sipResults: Record<SipId, SipResult> = {
     image: '/images/flat.webp',
     alt: 'A flat white with leaf-shaped latte art in a ceramic cup',
     color: '#ffb797',
-    category: 'Hot coffee',
+    category: 'hot-coffee',
     pairing: 'Biscoff Cheesecake',
     pairingCategory: 'Desserts',
     vibe: 'Warm & velvety',
@@ -116,7 +118,7 @@ export const sipResults: Record<SipId, SipResult> = {
     image: '/images/matcha.webp',
     alt: 'A layered mango matcha latte with green tea and golden mango',
     color: '#e0edaa',
-    category: 'Cold drinks',
+    category: 'cold-drinks',
     pairing: 'Mango Cheesecake',
     pairingCategory: 'Desserts',
     vibe: 'Bright & layered',

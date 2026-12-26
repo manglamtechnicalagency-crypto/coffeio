@@ -10,7 +10,7 @@ import {Button} from '@/components/ui/button'
 import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs'
 import {Drinks} from './drinks'
 import {CafeQuiz} from './cafe-quiz'
-import {cafe,categories,pair} from '@/lib/menu'
+import {cafe,categories,pair,menuPrices,menuArtwork,priceSnapshot,swiggyCombos,type MenuCategoryId} from '@/lib/menu'
 
 const Burger3D = dynamic(
   () => import('./burger-3d').then((m) => m.Burger3D),
@@ -73,9 +73,9 @@ function ExternalNote() {
   return <span className="sr-only"> (opens in a new tab)</span>
 }
 
-export function CafePage() {
+export function CafePage({visitNotes}: {visitNotes: React.ReactNode}) {
   const page = useRef<HTMLDivElement>(null)
-  const [tab,setTab] = useState('Hot coffee')
+  const [tab,setTab] = useState<MenuCategoryId>('hot-coffee')
   const [section,setSection] = useState('drinks')
   useGSAP(() => {
     const root = page.current
@@ -175,22 +175,60 @@ export function CafePage() {
           ))}
         </div>
       </section>
-      <section id="menu" tabIndex={-1} className="menu section-pad">
+      <section id="menu" aria-labelledby="menu-title" tabIndex={-1} className="menu section-pad">
         <div className="menu-copy">
-          <h2>On the <br/>menu</h2>
+          <h2 id="menu-title">On the <br/>menu</h2>
+          <p className="menu-source">Swiggy delivery prices for JNV Colony, Bikaner.<br/>Checked <time dateTime={priceSnapshot.date}>{priceSnapshot.label}</time>. In-store prices, availability and checkout fees may differ.</p>
           <Button variant="outline" asChild><a href={cafe.menu} target="_blank" rel="noopener noreferrer">Full menu on Swiggy <ArrowUpRight aria-hidden/><ExternalNote/></a></Button>
         </div>
-        <Tabs value={tab} onValueChange={setTab} className="menu-tabs">
+        <Tabs value={tab} onValueChange={value => {
+          const category = categories.find(c => c.id === value)
+          if (category) setTab(category.id)
+        }} className="menu-tabs">
           <TabsList aria-label="Menu categories">
-            {categories.map(c=><TabsTrigger value={c.name} key={c.name}>{c.name}</TabsTrigger>)}
+            {categories.map(c=><TabsTrigger value={c.id} key={c.id}>{c.name}</TabsTrigger>)}
           </TabsList>
-          {categories.map(c=><TabsContent value={c.name} key={c.name}>
-            <ul>{c.items.map(item=><li key={item}>{item}</li>)}</ul>
+          {categories.map(c=><TabsContent value={c.id} key={c.id}>
+            <ul className="menu-items">{c.items.map(item=>{
+              const art = menuArtwork[item]
+              return <li key={item} className={art ? 'menu-item-pictured' : undefined}>
+                <span className={art ? 'menu-item-name menu-item-with-photo' : 'menu-item-name'}>
+                  {art && <span className={`menu-artwork menu-artwork--${art.tone}`}>
+                    <Image src={art.src} alt={art.alt} width={200} height={200} loading="lazy" decoding="async"/>
+                  </span>}
+                  <span>{item}</span>
+                </span>
+                {menuPrices[item] !== null
+                  ? <span className="menu-price">₹{menuPrices[item]}</span>
+                  : <a className="menu-availability" href={cafe.tel} aria-label={`Call Coffeio to check availability of ${item}`}>Check availability</a>}
+              </li>
+            })}</ul>
           </TabsContent>)}
         </Tabs>
         <noscript>
-          {categories.map(c=><p className="mb-4" key={c.name}><b>{c.name}: </b>{c.items.join(', ')}</p>)}
+          {categories.map(c=><p className="mb-4" key={c.id}><b>{c.name}: </b>{c.items.map(item => `${item} (${menuPrices[item] === null ? 'check availability' : '₹' + menuPrices[item]})`).join(', ')}</p>)}
         </noscript>
+        <section className="delivery-offers" aria-labelledby="delivery-title">
+          <div className="delivery-intro">
+            <h3 id="delivery-title">Order &amp; offers</h3>
+            <p>Compare both apps for your address. Coupons and savings depend on your basket and account; check the final total before ordering.</p>
+          </div>
+          <div className="delivery-options">
+            <article className="delivery-option">
+              <h4>Swiggy</h4>
+              <p>Listed burger-and-drink combos:</p>
+              <ul className="delivery-combos">{swiggyCombos.map(combo => <li key={combo.name}>
+                <span>{combo.name}</span><strong>₹{combo.price}</strong>
+              </li>)}</ul>
+              <a className="delivery-link" href={cafe.menu} target="_blank" rel="noopener noreferrer">Check offers on Swiggy <ArrowUpRight aria-hidden/><ExternalNote/></a>
+            </article>
+            <article className="delivery-option">
+              <h4>Zomato</h4>
+              <p>Open Coffeio on Zomato to see the offers available for your order. No fixed discount is listed here.</p>
+              <a className="delivery-link" href={cafe.zomato} target="_blank" rel="noopener noreferrer">Check offers on Zomato <ArrowUpRight aria-hidden/><ExternalNote/></a>
+            </article>
+          </div>
+        </section>
       </section>
       <CafeQuiz onOpenMenuCategory={setTab}/>
       <section id="visit" className="visit">
@@ -204,6 +242,7 @@ export function CafePage() {
           </div>
         </div>
       </section>
+      {visitNotes}
     </main>
     <footer className="flex items-center justify-between px-[5vw] py-6">
       <Brand/>

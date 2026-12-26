@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import './globals.css'
+import { siteUrl } from '@/lib/cafe-search'
 
 const bricolage = localFont({
   src: './fonts/bricolage-grotesque.woff2',
@@ -24,10 +25,7 @@ const caveat = localFont({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://coffeio.pages.dev'),
-  title: 'Coffeio | Bikaner in Three Sips',
-  description:
-    'Explore Coffeio’s coffee, iced drinks, food and desserts in JNV Colony, Bikaner. Find directions or order online.',
+  metadataBase: new URL(siteUrl),
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },

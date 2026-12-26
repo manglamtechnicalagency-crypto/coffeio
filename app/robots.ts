@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next'
 
+import { siteUrl } from '@/lib/cafe-search'
+
 export const dynamic = 'force-static'
 
 export default function robots(): MetadataRoute.Robots {
@@ -8,6 +10,6 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: '*',
       allow: '/',
     },
-    sitemap: 'https://coffeio.pages.dev/sitemap.xml',
+    sitemap: new URL('sitemap.xml', siteUrl).href,
   }
 }
