@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trash2,
   Trophy,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -22,6 +23,7 @@ import {
   getDailyTrivia,
   getLocalDayKey,
   getYesterdayKey,
+  makeEntryId,
   moodQuestions,
   sipResults,
   triviaBank,
@@ -32,6 +34,7 @@ import {
 type StoredStats = {
   streak: number
   lastTriviaDay: string | null
+  lastMoodDay: string | null
   bestScore: number
   lastSip: SipId | null
   points: number
@@ -47,6 +50,7 @@ const LEGACY_KEY = 'coffeio_quiz_v1'
 const DEFAULT_STATS: StoredStats = {
   streak: 0,
   lastTriviaDay: null,
+  lastMoodDay: null,
   bestScore: 0,
   lastSip: null,
   points: 0,
@@ -58,15 +62,23 @@ const DEFAULT_STATS: StoredStats = {
 const subscribeNoop = () => () => {}
 
 function sanitizeName(value: string): string {
-  const trimmed = value.replace(/\s+/g, ' ').trim().slice(0, 20)
-  return trimmed || 'Bikaner Guest'
+  const cleaned = value
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 20)
+  return cleaned || 'Bikaner Guest'
+}
+
+function validNonNeg(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
 }
 
 function readStats(): StoredStats {
   if (typeof window === 'undefined') return DEFAULT_STATS
   try {
-    const raw =
-      window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(LEGACY_KEY)
+    const v2 = window.localStorage.getItem(STORAGE_KEY)
+    const raw = v2 || window.localStorage.getItem(LEGACY_KEY)
     if (!raw) return DEFAULT_STATS
     const parsed = JSON.parse(raw) as Partial<StoredStats>
     const board = Array.isArray(parsed.board)
@@ -77,22 +89,32 @@ function readStats(): StoredStats {
               typeof e.id === 'string' &&
               typeof e.name === 'string' &&
               typeof e.score === 'number' &&
+              Number.isFinite(e.score) &&
               typeof e.total === 'number' &&
+              Number.isFinite(e.total) &&
+              e.total > 0 &&
               typeof e.streak === 'number' &&
+              Number.isFinite(e.streak) &&
               typeof e.day === 'string'
           )
           .slice(0, 5)
       : []
-    return {
-      streak: typeof parsed.streak === 'number' && parsed.streak >= 0 ? parsed.streak : 0,
+    const next: StoredStats = {
+      streak: validNonNeg(parsed.streak),
       lastTriviaDay: typeof parsed.lastTriviaDay === 'string' ? parsed.lastTriviaDay : null,
-      bestScore: typeof parsed.bestScore === 'number' && parsed.bestScore >= 0 ? parsed.bestScore : 0,
+      lastMoodDay: typeof parsed.lastMoodDay === 'string' ? parsed.lastMoodDay : null,
+      bestScore: validNonNeg(parsed.bestScore),
       lastSip: parsed.lastSip && parsed.lastSip in sipResults ? parsed.lastSip : null,
-      points: typeof parsed.points === 'number' && parsed.points >= 0 ? parsed.points : 0,
+      points: validNonNeg(parsed.points),
       nickname: typeof parsed.nickname === 'string' ? sanitizeName(parsed.nickname) : 'Bikaner Guest',
       lastScratchDay: typeof parsed.lastScratchDay === 'string' ? parsed.lastScratchDay : null,
       board,
     }
+    if (!v2) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      window.localStorage.removeItem(LEGACY_KEY)
+    }
+    return next
   } catch {
     return DEFAULT_STATS
   }
@@ -136,58 +158,85 @@ function ScratchCanvas({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
-  const strokes = useRef(0)
+  const cellsHit = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     if (revealed) return
     const canvas = canvasRef.current
     if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    const w = canvas.width
-    const h = canvas.height
-    ctx.globalCompositeOperation = 'source-over'
-    const grad = ctx.createLinearGradient(0, 0, w, h)
-    grad.addColorStop(0, '#322017')
-    grad.addColorStop(0.55, '#5b3926')
-    grad.addColorStop(1, '#322017')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, w, h)
+    const paint = () => {
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) return
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.width = Math.round(rect.width * dpr)
+      canvas.height = Math.round(rect.height * dpr)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.globalCompositeOperation = 'source-over'
 
-    // Subtle sparkle speckles
-    ctx.fillStyle = '#fff6e822'
-    for (let i = 0; i < 42; i++) {
-      const x = (i * 73) % w
-      const y = (i * 41) % h
-      ctx.beginPath()
-      ctx.arc(x, y, (i % 3) + 1.5, 0, Math.PI * 2)
-      ctx.fill()
+      const w = rect.width
+      const h = rect.height
+      const grad = ctx.createLinearGradient(0, 0, w, h)
+      grad.addColorStop(0, '#322017')
+      grad.addColorStop(0.55, '#5b3926')
+      grad.addColorStop(1, '#322017')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, w, h)
+
+      ctx.fillStyle = '#fff6e822'
+      for (let i = 0; i < 42; i++) {
+        ctx.beginPath()
+        ctx.arc((i * 73) % w, (i * 41) % h, (i % 3) + 1.5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+
+      ctx.fillStyle = '#fff6e8'
+      ctx.font = `700 ${Math.max(17, Math.min(24, w * 0.048))}px system-ui, -apple-system, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('Scratch to reveal today’s perk', w / 2, h / 2 - 12)
+      ctx.font = `500 ${Math.max(13, Math.min(15, w * 0.032))}px system-ui, -apple-system, sans-serif`
+      ctx.fillStyle = '#ffdfbe'
+      ctx.fillText('Drag here with mouse or finger', w / 2, h / 2 + 18)
+      cellsHit.current.clear()
     }
 
-    ctx.fillStyle = '#fff6e8'
-    ctx.font = '700 26px system-ui, -apple-system, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('Scratch to reveal today’s perk', w / 2, h / 2 - 12)
-    ctx.font = '500 15px system-ui, -apple-system, sans-serif'
-    ctx.fillStyle = '#ffdfbe'
-    ctx.fillText('Drag here with mouse or finger', w / 2, h / 2 + 20)
+    paint()
+    const ro = new ResizeObserver(paint)
+    ro.observe(canvas)
+
+    const cancelDraw = () => {
+      drawing.current = false
+    }
+    window.addEventListener('blur', cancelDraw)
+    document.addEventListener('visibilitychange', cancelDraw)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('blur', cancelDraw)
+      document.removeEventListener('visibilitychange', cancelDraw)
+    }
   }, [revealed])
 
   function scratchAt(clientX: number, clientY: number) {
     const canvas = canvasRef.current
     if (!canvas || revealed) return
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    const rect = canvas.getBoundingClientRect()
-    const x = ((clientX - rect.left) / rect.width) * canvas.width
-    const y = ((clientY - rect.top) / rect.height) * canvas.height
+    const x = clientX - rect.left
+    const y = clientY - rect.top
     ctx.globalCompositeOperation = 'destination-out'
     ctx.beginPath()
-    ctx.arc(x, y, 36, 0, Math.PI * 2)
+    ctx.arc(x, y, 28, 0, Math.PI * 2)
     ctx.fill()
-    strokes.current += 1
-    if (strokes.current >= 14) {
+
+    // Track distinct grid cells so clicking 1 pixel repeatedly cannot unlock the card.
+    const cellX = Math.floor((x / rect.width) * 10)
+    const cellY = Math.floor((y / rect.height) * 5)
+    cellsHit.current.add(`${cellX}:${cellY}`)
+    if (cellsHit.current.size >= 12) {
       onReveal()
     }
   }
@@ -197,13 +246,15 @@ function ScratchCanvas({
   return (
     <canvas
       ref={canvasRef}
-      width={600}
-      height={240}
       aria-hidden="true"
       className="scratch-canvas"
       onPointerDown={(e) => {
         drawing.current = true
-        e.currentTarget.setPointerCapture(e.pointerId)
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+        } catch {
+          // Ignore unsupported pointer capture environments.
+        }
         scratchAt(e.clientX, e.clientY)
       }}
       onPointerMove={(e) => {
@@ -214,6 +265,9 @@ function ScratchCanvas({
         drawing.current = false
       }}
       onPointerCancel={() => {
+        drawing.current = false
+      }}
+      onLostPointerCapture={() => {
         drawing.current = false
       }}
     />
@@ -232,6 +286,14 @@ export function CafeQuiz({
   )
   const [mode, setMode] = useState<QuizMode>('match')
 
+  // Focus refs for accessible step/result transitions
+  const moodPromptRef = useRef<HTMLLegendElement>(null)
+  const moodResultRef = useRef<HTMLHeadingElement>(null)
+  const triviaPromptRef = useRef<HTMLLegendElement>(null)
+  const triviaResultRef = useRef<HTMLHeadingElement>(null)
+  const savedNoteRef = useRef<HTMLParagraphElement>(null)
+  const copyTimerRef = useRef<number | null>(null)
+
   // Mood matcher state
   const [moodStep, setMoodStep] = useState(0)
   const [moodAnswers, setMoodAnswers] = useState<(number | null)[]>([null, null, null])
@@ -243,12 +305,34 @@ export function CafeQuiz({
   const [selectedOption, setSelectedOption] = useState<number | null>(null)
   const [score, setScore] = useState(0)
   const [triviaDone, setTriviaDone] = useState(false)
+  const [triviaEarnedToday, setTriviaEarnedToday] = useState(0)
+  const [moodEarnedToday, setMoodEarnedToday] = useState(0)
   const [feedback, setFeedback] = useState('')
   const [draftName, setDraftName] = useState('')
   const [savedToBoard, setSavedToBoard] = useState(false)
 
-  // Persistent client stats (hydrated safely via isClient)
-  const [statsOverride, setStatsOverride] = useState<StoredStats | null>(null)
+  // Sync trigger for storage events and midnight rollover
+  const [storageVersion, setStorageVersion] = useState(0)
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === STORAGE_KEY || e.key === LEGACY_KEY) {
+        setStorageVersion((v) => v + 1)
+      }
+    }
+    window.addEventListener('storage', onStorage)
+
+    // Schedule refresh just after local midnight so streak & daily trivia roll over
+    const now = new Date()
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2)
+    const timer = window.setTimeout(() => setStorageVersion((v) => v + 1), Math.max(1000, nextMidnight.getTime() - now.getTime()))
+
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.clearTimeout(timer)
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    }
+  }, [storageVersion])
 
   const today = isClient ? getLocalDayKey() : ''
   const yesterday = isClient ? getYesterdayKey() : ''
@@ -256,7 +340,7 @@ export function CafeQuiz({
   const dailyPerk = isClient ? getDailyPerk(today) : dailyPerks[0]
 
   const stats: StoredStats = (() => {
-    if (statsOverride) return statsOverride
+    void storageVersion
     if (!isClient) return DEFAULT_STATS
     const saved = readStats()
     const activeStreak =
@@ -267,9 +351,14 @@ export function CafeQuiz({
   const scratchRevealed = isClient && stats.lastScratchDay === today
   const rank = getCafeRank(stats.points)
 
+  function focusSoon(el: HTMLElement | null) {
+    if (!el) return
+    requestAnimationFrame(() => el.focus({ preventScroll: true }))
+  }
+
   function saveStats(updated: StoredStats) {
-    setStatsOverride(updated)
     writeStats(updated)
+    setStorageVersion((v) => v + 1)
   }
 
   function pickMoodOption(optIdx: number) {
@@ -279,13 +368,28 @@ export function CafeQuiz({
     setCopiedKey(null)
 
     if (moodStep < moodQuestions.length - 1) {
-      setMoodStep(moodStep + 1)
+      const nextStep = moodStep + 1
+      setMoodStep(nextStep)
+      setFeedback(`Question ${nextStep + 1} of ${moodQuestions.length}: ${moodQuestions[nextStep].prompt}`)
+      focusSoon(moodPromptRef.current)
       return
     }
     const winner = resolveSip(next)
+    const currentDay = getLocalDayKey()
+    const canEarn = stats.lastMoodDay !== currentDay
+    const earned = canEarn ? 10 : 0
+    setMoodEarnedToday(earned)
     setSipResult(winner)
-    saveStats({ ...stats, lastSip: winner, points: stats.points + 10 })
-    setFeedback(`Your Coffeio sip is ${sipResults[winner].title}. Plus 10 points!`)
+    saveStats({
+      ...stats,
+      lastSip: winner,
+      lastMoodDay: currentDay,
+      points: stats.points + earned,
+    })
+    setFeedback(
+      `Your Coffeio sip is ${sipResults[winner].title}.${earned ? ' Plus 10 points!' : ''}`
+    )
+    focusSoon(moodResultRef.current)
   }
 
   function resetMood() {
@@ -293,18 +397,38 @@ export function CafeQuiz({
     setMoodAnswers([null, null, null])
     setSipResult(null)
     setCopiedKey(null)
+    setFeedback(`Question 1 of ${moodQuestions.length}: ${moodQuestions[0].prompt}`)
+    focusSoon(moodPromptRef.current)
   }
 
   async function copyText(key: string, text: string, msg: string) {
+    let ok = false
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text)
+        ok = true
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        ta.setAttribute('readonly', '')
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        ok = document.execCommand('copy')
+        document.body.removeChild(ta)
       }
-      setCopiedKey(key)
-      setFeedback(msg)
     } catch {
-      setFeedback('Could not copy automatically.')
+      ok = false
     }
+    if (!ok) {
+      setFeedback('Could not copy automatically.')
+      return
+    }
+    setCopiedKey(key)
+    setFeedback(msg)
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 2500)
   }
 
   function answerTrivia(optIdx: number) {
@@ -323,9 +447,11 @@ export function CafeQuiz({
 
   function nextTrivia() {
     if (triviaStep < questions.length - 1) {
-      setTriviaStep(triviaStep + 1)
+      const nextStep = triviaStep + 1
+      setTriviaStep(nextStep)
       setSelectedOption(null)
-      setFeedback('')
+      setFeedback(`Question ${nextStep + 1} of ${questions.length}: ${questions[nextStep].prompt}`)
+      focusSoon(triviaPromptRef.current)
       return
     }
     setTriviaDone(true)
@@ -333,11 +459,14 @@ export function CafeQuiz({
     setDraftName(stats.nickname)
     const currentDay = getLocalDayKey()
     const prevDay = getYesterdayKey()
-    let nextStreak = stats.streak
-    if (stats.lastTriviaDay !== currentDay) {
-      nextStreak = stats.lastTriviaDay === prevDay ? stats.streak + 1 : 1
-    }
-    const earned = score * 15 + 10
+    const firstToday = stats.lastTriviaDay !== currentDay
+    const nextStreak = firstToday
+      ? stats.lastTriviaDay === prevDay
+        ? stats.streak + 1
+        : 1
+      : stats.streak
+    const earned = firstToday ? score * 15 + 10 : 0
+    setTriviaEarnedToday(earned)
     const nextBest = Math.max(stats.bestScore, score)
     saveStats({
       ...stats,
@@ -346,14 +475,17 @@ export function CafeQuiz({
       bestScore: nextBest,
       points: stats.points + earned,
     })
-    setFeedback(`Quiz complete. You scored ${score} out of ${questions.length} and earned ${earned} points.`)
+    setFeedback(
+      `Quiz complete. You scored ${score} out of ${questions.length}${earned ? ` and earned ${earned} points` : ' (daily points already claimed today)'}.`
+    )
+    focusSoon(triviaResultRef.current)
   }
 
   function saveScoreToBoard() {
     const cleanName = sanitizeName(draftName)
     const currentDay = getLocalDayKey()
     const entry: LeaderboardEntry = {
-      id: `${currentDay}-${cleanName}-${score}-${stats.points}-${stats.board.length}`,
+      id: makeEntryId(currentDay),
       name: cleanName,
       score,
       total: questions.length,
@@ -364,6 +496,7 @@ export function CafeQuiz({
     saveStats({ ...stats, nickname: cleanName, board: nextBoard })
     setSavedToBoard(true)
     setFeedback(`Saved ${cleanName} to the leaderboard.`)
+    focusSoon(savedNoteRef.current)
   }
 
   function clearBoard() {
@@ -377,7 +510,9 @@ export function CafeQuiz({
     setScore(0)
     setTriviaDone(false)
     setSavedToBoard(false)
-    setFeedback('')
+    setTriviaEarnedToday(0)
+    setFeedback(`Question 1 of ${questions.length}: ${questions[0].prompt}`)
+    focusSoon(triviaPromptRef.current)
   }
 
   function revealDailyScratch() {
@@ -393,7 +528,8 @@ export function CafeQuiz({
 
   function handleViewInMenu(category: string) {
     onOpenMenuCategory(category)
-    document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' })
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById('menu')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })
   }
 
   const currentMood = moodQuestions[moodStep]
@@ -468,7 +604,9 @@ export function CafeQuiz({
                   </div>
                 </div>
                 <fieldset>
-                  <legend className="quiz-prompt">{currentMood.prompt}</legend>
+                  <legend ref={moodPromptRef} tabIndex={-1} className="quiz-prompt outline-none">
+                    {currentMood.prompt}
+                  </legend>
                   <div className="quiz-options">
                     {currentMood.options.map((opt, idx) => (
                       <button
@@ -487,7 +625,10 @@ export function CafeQuiz({
                   <button
                     type="button"
                     className="quiz-back"
-                    onClick={() => setMoodStep(moodStep - 1)}
+                    onClick={() => {
+                      setMoodStep(moodStep - 1)
+                      focusSoon(moodPromptRef.current)
+                    }}
                   >
                     Back to previous question
                   </button>
@@ -505,8 +646,13 @@ export function CafeQuiz({
                   />
                 </div>
                 <div className="quiz-result-copy">
-                  <p className="quiz-kicker">{matched.vibe} · +10 pts</p>
-                  <h3>{matched.title}</h3>
+                  <p className="quiz-kicker">
+                    {matched.vibe}
+                    {moodEarnedToday > 0 ? ` · +${moodEarnedToday} pts` : ' · Daily bonus claimed'}
+                  </p>
+                  <h3 ref={moodResultRef} tabIndex={-1} className="outline-none">
+                    {matched.title}
+                  </h3>
                   <p className="quiz-result-tag">{matched.tagline}</p>
                   <p className="quiz-result-desc">{matched.description}</p>
                   <p className="quiz-pairing">
@@ -548,7 +694,9 @@ export function CafeQuiz({
                   <span className="font-semibold">Score: {score}</span>
                 </div>
                 <fieldset>
-                  <legend className="quiz-prompt">{currentTrivia.prompt}</legend>
+                  <legend ref={triviaPromptRef} tabIndex={-1} className="quiz-prompt outline-none">
+                    {currentTrivia.prompt}
+                  </legend>
                   <div className="quiz-options">
                     {currentTrivia.options.map((opt, idx) => {
                       const isChosen = selectedOption === idx
@@ -561,11 +709,23 @@ export function CafeQuiz({
                         <button
                           key={opt}
                           type="button"
-                          className={`quiz-option ${stateClass}`}
+                          className={`quiz-option quiz-option-row ${stateClass}`}
                           disabled={reveal}
                           onClick={() => answerTrivia(idx)}
                         >
                           <span className="quiz-option-label">{opt}</span>
+                          {reveal && isRight && (
+                            <>
+                              <Check size={18} className="shrink-0" aria-hidden />
+                              <span className="sr-only"> (correct answer)</span>
+                            </>
+                          )}
+                          {reveal && isChosen && !isRight && (
+                            <>
+                              <X size={18} className="shrink-0" aria-hidden />
+                              <span className="sr-only"> (your wrong answer)</span>
+                            </>
+                          )}
                         </button>
                       )
                     })}
@@ -589,13 +749,20 @@ export function CafeQuiz({
             ) : (
               <div className="quiz-result quiz-trivia-end">
                 <div className="quiz-result-copy">
-                  <p className="quiz-kicker">Today’s trivia done · +{score * 15 + 10} pts</p>
-                  <h3>
+                  <p className="quiz-kicker">
+                    Today’s trivia done
+                    {triviaEarnedToday > 0 ? ` · +${triviaEarnedToday} pts` : ' · Daily bonus claimed'}
+                  </p>
+                  <h3 ref={triviaResultRef} tabIndex={-1} className="outline-none">
                     {score}/{questions.length}{' '}
-                    {score === 3 ? '— Barista level!' : score === 2 ? '— Almost a regular!' : '— Time for a visit!'}
+                    {score === questions.length
+                      ? '— Barista level!'
+                      : score >= Math.max(1, questions.length - 1)
+                        ? '— Almost a regular!'
+                        : '— Time for a visit!'}
                   </h3>
                   <p className="quiz-result-desc">
-                    Fresh set of 3 unlocks tomorrow from our {triviaBank.length}-question café bank.
+                    Fresh set of {questions.length} unlocks tomorrow from our {triviaBank.length}-question café bank.
                     {stats.streak > 0 ? ` You are on a ${stats.streak}-day streak.` : ''}
                   </p>
                   {!savedToBoard ? (
@@ -623,7 +790,7 @@ export function CafeQuiz({
                       </Button>
                     </form>
                   ) : (
-                    <p className="quiz-pairing mt-3">
+                    <p ref={savedNoteRef} tabIndex={-1} className="quiz-pairing mt-3 outline-none">
                       <Check size={16} className="inline mr-1" aria-hidden />
                       Saved to your leaderboard!
                     </p>
@@ -701,7 +868,7 @@ export function CafeQuiz({
               <div className="quiz-progress">
                 <span>Top runs on this device</span>
                 <span className="font-semibold">
-                  Best: {stats.bestScore}/3 · {stats.points} pts
+                  Best: {stats.bestScore}/{questions.length} · {stats.points} pts
                 </span>
               </div>
 
@@ -752,7 +919,7 @@ export function CafeQuiz({
                   onClick={() =>
                     copyText(
                       'board',
-                      `My Coffeio Café rank is ${rank.label} (${stats.points} pts, best ${stats.bestScore}/3, ${stats.streak}-day streak)! Try beating me at https://coffeio.pages.dev/#quiz`,
+                      `My Coffeio Café rank is ${rank.label} (${stats.points} pts, best ${stats.bestScore}/${questions.length}, ${stats.streak}-day streak)! Try beating me at https://coffeio.pages.dev/#quiz`,
                       'Challenge message copied!'
                     )
                   }

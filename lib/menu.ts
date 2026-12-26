@@ -14,8 +14,8 @@ export const drinks = [
 
 export const stops = [
   {title:'Brew', at:0, hold:[0,.06]},
-  {title:drinks[0].title, at:.30, hold:[.30,.38]},
-  {title:drinks[1].title, at:.60, hold:[.60,.68]},
+  {title:drinks[0].title, at:.33, hold:[.30,.38]},
+  {title:drinks[1].title, at:.63, hold:[.60,.68]},
   {title:drinks[2].title, at:.96, hold:[.92,1]},
 ] as const
 

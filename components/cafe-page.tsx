@@ -1,7 +1,7 @@
 'use client'
 import Image from 'next/image'
 import dynamic from 'next/dynamic'
-import {useRef, useState} from 'react'
+import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {ArrowUp, ArrowUpRight, ArrowDownRight, Phone, MapPin} from 'lucide-react'
 import {useGSAP} from '@gsap/react'
 import {gsap} from 'gsap'
@@ -35,6 +35,31 @@ const Cheesecake3D = dynamic(
     ),
   }
 )
+
+function Deferred3D({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || ready) return
+    if (typeof IntersectionObserver === 'undefined') {
+      queueMicrotask(() => setReady(true))
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setReady(true)
+          io.disconnect()
+        }
+      },
+      { rootMargin: '500px 0px' }
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ready])
+  return <div ref={ref} className="w-full flex justify-center">{ready ? children : fallback}</div>
+}
 
 gsap.registerPlugin(useGSAP,ScrollTrigger)
 
@@ -87,9 +112,10 @@ export function CafePage() {
           scrollTrigger: { trigger: root, start: 'top top', end: 'bottom bottom', scrub: 0.2 },
         })
       }
-      // Smooth section reveals (once: true so scrolling back stays crisp)
+      // Smooth section reveals (skip already-visible sections to avoid flash on hash loads)
       const revealGroup = (triggerEl: Element | null, items: Element[], y = 30, stagger = 0.09) => {
         if (!triggerEl || items.length === 0) return
+        if (triggerEl.getBoundingClientRect().top < window.innerHeight * 0.85) return
         gsap.from(items, {
           y,
           opacity: 0,
@@ -97,7 +123,7 @@ export function CafePage() {
           stagger,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
-          scrollTrigger: { trigger: triggerEl, start: 'top 82%', once: true },
+          scrollTrigger: { trigger: triggerEl, start: 'top 84%', once: true },
         })
       }
       revealGroup(bites, Array.from(root.querySelectorAll('#bites-title, #bites .dish-3d')), 34, 0.11)
@@ -133,7 +159,15 @@ export function CafePage() {
         <div className="pair">
           {pair.map(d=> (
             <div key={d.id} className="dish dish-3d">
-              {d.id==='burger' ? <Burger3D/> : <Cheesecake3D/>}
+              <Deferred3D
+                fallback={
+                  <div className="dish-image">
+                    <Image src={'/images/'+d.id+'.webp'} width={800} height={800} alt={d.alt} />
+                  </div>
+                }
+              >
+                {d.id==='burger' ? <Burger3D/> : <Cheesecake3D/>}
+              </Deferred3D>
               <a href="#menu" className="dish-link" onClick={()=>setTab(d.category)}>
                 <h3>{d.name} <ArrowDownRight size={24} aria-hidden/></h3>
               </a>

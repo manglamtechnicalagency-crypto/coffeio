@@ -1,54 +1,43 @@
 # Coffeio — Bikaner in three sips
 
-A standalone café website concept built using Next.js App Router, TypeScript, Tailwind CSS, locally adapted shadcn/ui Button and Tabs components, Radix, GSAP ScrollTrigger, and Lucide. No video or remote image dependency.
+A scroll-driven café website built with Next.js App Router, TypeScript, Tailwind CSS, locally adapted shadcn/ui Button and Tabs (Radix), GSAP ScrollTrigger, Three.js interactive 3D food viewers, and Lucide icons. All fonts, images, and 3D assets are self-hosted with zero video or remote image dependencies.
 
 ## Run locally
 
-Use Node.js 22 or later and npm. From this directory:
- 
+Use Node.js 22 or later and npm:
+
     npm ci
     npm run dev
 
-Open http://localhost:3000. To check the project and build the static site, run
+Open http://localhost:3000. To check types, lint, and build the static export:
 
     npm run lint
     npm run typecheck
     npm run build
 
-Serve the generated out/ folder with a static HTTP server. For example, with Python 3 installed, run the following command and open http://127.0.0.1:4317/
+Serve the generated `out/` folder with a static HTTP server (e.g. `python -m http.server 4317 --bind 127.0.0.1 --directory out`) or deploy to Cloudflare Pages (`npx wrangler pages deploy out --project-name=coffeio`).
 
-    python -m http.server 4317 --bind 127.0.0.1 --directory out
+## Features
 
-Serve the generated `out/` folder with a static HTTP server or deploy it to Cloudflare Pages (`npx wrangler pages deploy out --project-name=coffeio`).
+- **Scroll-driven Drinks Stage (`#drinks`):** 340svh desktop / 265svh mobile track with inertial scrub (`scrub: 0.65`), split-bean dripper pour, Iced Latte → Flat White → Mango Matcha Latte transitions, hand-drawn ink-arrow stroke reveals, scene dots/arrows, keyboard navigation, and reduced-motion support.
+- **Interactive 3D Bites (`#bites`):** Deferred-mount Three.js full-PBR viewers for **Spicy Paneer Burger** (`components/burger-3d.tsx`) and **Biscoff Cheesecake** (`components/cheesecake-3d.tsx`) featuring procedural `RoomEnvironment` studio reflections, soft inter-layer shadows, tangent-space normal/roughness maps, 360° orbit drag (`touch-action: pan-y` on mobile), `Explode layers` toggle, reset camera button, and automatic WebP fallback.
+- **Menu Showcase (`#menu`):** Categorized tabs (`Hot coffee`, `Cold drinks`, `Food`, `Desserts`) linked from the 3D dishes and quiz matches.
+- **Sip Quiz (`#quiz`):** 4-tab interactive hub (`components/cafe-quiz.tsx`, `lib/quiz.ts`):
+  - **Find your sip** — 3-tap personality matcher with sharing and menu jump.
+  - **Daily trivia** — 24-question bank rotating 3 non-repeating questions per day in 8-day cycles with shuffled options, daily points cap, and streak tracking.
+  - **Daily scratch** — responsive HiDPI HTML5 `<canvas>` scratch-off card + accessible reveal button with rotating perk codes.
+  - **Leaderboard** — private local-device top 5 scoreboard, Café Rank tiers (`First Sipper` → `Barista Boss`), and friend-challenge sharing.
+- **Visit & SEO (`#visit`):** Bikaner JNV Colony address, Google Maps directions, phone link, `public/_headers` security/cache rules, `robots.txt`, `sitemap.xml`, web manifest, Open Graph/Twitter cards, `CafeOrCoffeeShop` JSON-LD, branded `404` (`app/not-found.tsx`), and error boundary (`app/error.tsx`).
 
-## Reviewing the interaction
+## Project structure
 
-The native scroll track is 340svh on desktop and 265svh on phones and coarse pointers. One sticky viewport holds the opening story. ScrollTrigger reads the distance between the track height and the stage height. The four stop buttons, previous and next controls and opening drink choices use the same distances. Scroll to brew goes directly to the first finished drink.
-
-| Stop | Target | Motion |
-| --- | --- | --- |
-| Brew | 0% | Hold through 6%, split the roasted bean, drop grounds into the brewer, then pour from 20–30%. |
-| Iced Latte | 30% | Hold through 38%, then tilt away as the cup rises and blue passes through cream to apricot. |
-| Flat White | 60% | Show the foam detail, return to the whole cup by 68% and exchange coffee beans for mango and leaves. |
-| Mango Matcha Latte | 96% | Hold from 92% through the end of the track, then scroll straight into food. |
-
-Use Left and Right with focus on the scene controls. With reduced motion the page starts on Iced Latte, skips the long track and swaps between drinks instantly. The fixed header provides direct access to the menu, café and ordering at every position.
-
-The burger and cheesecake select the Food and Desserts tabs. Use Tab to reach the active category and the arrow keys to switch. Check the full menu, directions and phone links against the current café details before launch.
-
-## Editing
-
-- lib/menu.ts — menu items, drink notes, colors, scene stops, official links and contact.
-- components/drinks.tsx — stage, selectors, arrows and accessible status.
-- components/use-drink-motion.ts — scrubbed timeline, particle paths, liquid masks and reduced motion. Times are fractions of the entire track. Keep the holds in lib/menu.ts aligned with the timeline when retiming it.
-- components/brew-artwork.tsx — bean seam, deterministic grounds, glass brewer and espresso stream.
-- components/cafe-page.tsx — menu tabs, food links, visit details and secondary animations.
-- app/globals.css — responsive typography, sticky stage and layouts.
-- public/images — replace product WebPs with square transparent cutouts under the same filenames. Keep the original scale and rim position. Recheck the pour at 25%, the foam mask at 64%, the ingredient arrows and the opening seam. Use a landscape photograph for table.webp. The mango and tea leaf are separate SVGs.
-- REFERENCES.md — image sources and decisions. The Codex brief is included alongside this file.
-
-The site is deployed at https://coffeio.pages.dev with search indexing enabled, security headers in `public/_headers`, `robots.txt`, `sitemap.xml`, web manifest, Open Graph metadata, and `CafeOrCoffeeShop` JSON-LD. It does not include a backend, payment processing or an order form.
-
-## Browser review
-
-Serve the production export and check 320 × 568, 390 × 844, 768 × 1024, 1366 × 768 and 1440 × 900. Review the opening, grind, pour, stops, both exchanges and natural release into food in both directions. Check rapid reversals, resizing, reduced motion, Tab, Enter and arrow keys, the menu skip, the two food links, all four categories and back to top. Verify the link destinations without submitting an order. Confirm that out/ contains no reference media.
+- `app/layout.tsx` — global metadata, `next/font/local` fonts (`app/fonts/`), `no-js` progressive enhancement flag.
+- `app/page.tsx` — homepage-only canonical, Open Graph, Twitter, and JSON-LD.
+- `app/globals.css` — responsive design tokens, sticky stage, quiz, 3D viewer, and reduced-motion rules.
+- `lib/menu.ts` — café contact details, drinks, scene stops, food cards, and menu categories.
+- `lib/quiz.ts` — mood matcher, 24-question trivia bank, daily rotation, option shuffle, perk cards, and rank helpers.
+- `components/drinks.tsx` & `components/use-drink-motion.ts` — hero scroll stage and GSAP timeline.
+- `components/burger-3d.tsx` & `components/cheesecake-3d.tsx` — procedural Three.js PBR food models.
+- `components/cafe-quiz.tsx` — interactive 4-tab quiz, scratch card, and local leaderboard.
+- `components/cafe-page.tsx` — page layout, deferred 3D wrapper, reveal animations, menu tabs, and visit section.
+- `public/images` — WebP cutouts, SVG accents, and OG image. `public/fonts` — SIL OFL font license texts.

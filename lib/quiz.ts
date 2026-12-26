@@ -63,7 +63,7 @@ export const moodQuestions: MoodQuestion[] = [
   },
   {
     id: 'flavor',
-    prompt: 'Pick your flavor lane.',
+    prompt: 'Pick your flavour lane.',
     options: [
       { label: 'Bold & velvety', hint: 'Espresso up front, silky finish', scores: { flat: 3, latte: 1, matcha: 0 } },
       { label: 'Cool & creamy', hint: 'Chilled milk, smooth espresso swirl', scores: { latte: 3, flat: 1, matcha: 1 } },
@@ -171,7 +171,7 @@ export const triviaBank: TriviaQuestion[] = [
     prompt: 'Which trio stars in “Bikaner in three sips”?',
     options: [
       'Americano, Mocha, Chai',
-      'Iced Latte, Flat White, Mango Matcha',
+      'Iced Latte, Flat White, Mango Matcha Latte',
       'Espresso, Frappe, Cold Brew',
       'Pistachio Latte, Matcha, Affogato',
     ],
@@ -285,7 +285,7 @@ export const triviaBank: TriviaQuestion[] = [
   },
   {
     id: 'caffeine-myth',
-    prompt: 'Which typically has more caffeine per equal scoop of beans: light or dark roast?',
+    prompt: 'Which typically has more caffeine by equal weight: light or dark roast?',
     options: ['Light roast (slightly)', 'Dark roast (double)', 'Dark roast (triple)', 'Decaf'],
     answer: 0,
     fact: 'Roasting dark breaks down a tiny fraction of caffeine, so light roasts stay slightly stronger by weight.',
@@ -351,18 +351,64 @@ export function getCafeRank(totalPoints: number): { label: string; nextAt: numbe
   return { label: 'First Sipper', nextAt: 60 }
 }
 
+function seededRng(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
+  const arr = [...items]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    const tmp = arr[i]
+    arr[i] = arr[j]
+    arr[j] = tmp
+  }
+  return arr
+}
+
+function dayKeyToEpochDays(dayKey: string): number {
+  const [y, m, d] = dayKey.split('-').map(Number)
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return 0
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000)
+}
+
 export function getDailyTrivia(dayKey: string): TriviaQuestion[] {
-  let hash = 0
-  for (let i = 0; i < dayKey.length; i++) {
-    hash = (hash * 31 + dayKey.charCodeAt(i)) % 100000
+  // Partition 24 questions into non-repeating 8-day cycles (3 per day, 0 overlaps in a cycle).
+  const epochDays = dayKeyToEpochDays(dayKey)
+  const perDay = 3
+  const cycleLen = Math.floor(triviaBank.length / perDay) // 8 days
+  const cycleId = Math.floor(epochDays / cycleLen)
+  const slot = ((epochDays % cycleLen) + cycleLen) % cycleLen
+
+  const cycleRng = seededRng(cycleId * 2654435761 + 17)
+  const shuffledBank = shuffleWithRng(triviaBank, cycleRng)
+  const slice = shuffledBank.slice(slot * perDay, slot * perDay + perDay)
+
+  // Deterministically shuffle each question's options to eliminate answer-position bias.
+  return slice.map((q, qi) => {
+    const optRng = seededRng(epochDays * 1009 + qi * 131 + 7)
+    const tagged = q.options.map((text, idx) => ({ text, correct: idx === q.answer }))
+    const mixed = shuffleWithRng(tagged, optRng)
+    return {
+      ...q,
+      options: mixed.map((o) => o.text),
+      answer: mixed.findIndex((o) => o.correct),
+    }
+  })
+}
+
+export function makeEntryId(dayKey: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${dayKey}-${crypto.randomUUID()}`
   }
-  const picked: TriviaQuestion[] = []
-  const pool = [...triviaBank]
-  for (let i = 0; i < 3 && pool.length > 0; i++) {
-    const idx = (hash + i * 7) % pool.length
-    picked.push(pool.splice(idx, 1)[0])
-  }
-  return picked
+  return `${dayKey}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
 export function getDailyPerk(dayKey: string): DailyPerk {

@@ -435,7 +435,8 @@ export function Cheesecake3D() {
       return
     }
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reducedMotion = reducedQuery.matches
     const isCoarse = window.matchMedia('(pointer: coarse)').matches
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.75 : 2))
     renderer.setSize(container.clientWidth || 360, container.clientHeight || 360, false)
@@ -472,7 +473,7 @@ export function Cheesecake3D() {
     camera.position.copy(defaultCam)
 
     const controls = new OrbitControls(camera, renderer.domElement)
-    controls.enableDamping = true
+    controls.enableDamping = !reducedMotion
     controls.dampingFactor = 0.08
     controls.enablePan = false
     controls.enableZoom = false
@@ -480,6 +481,13 @@ export function Cheesecake3D() {
     controls.maxPolarAngle = Math.PI * 0.76
     controls.target.set(0.05, 0.18, 0)
     controls.update()
+    // Override OrbitControls inline touchAction so mobile vertical scroll passes through
+    renderer.domElement.style.touchAction = 'pan-y'
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches
+      controls.enableDamping = !reducedMotion
+    }
+    reducedQuery.addEventListener('change', onMotionChange)
 
     resetViewRef.current = () => {
       camera.position.copy(defaultCam)
@@ -625,7 +633,7 @@ export function Cheesecake3D() {
     baseCrumbs.instanceMatrix.needsUpdate = true
     if (baseCrumbs.instanceColor) baseCrumbs.instanceColor.needsUpdate = true
     crustLayer.add(baseCrumbs)
-    disposables.push(crustGeo, crustMat, crumbGeo, crumbMat)
+    disposables.push(crustGeo, crustMat, crumbGeo, crumbMat, baseCrumbs)
 
     // 2. Creamy Vanilla Cheesecake Filling
     const creamLayer = addLayer(-0.24, -0.05)
@@ -699,7 +707,7 @@ export function Cheesecake3D() {
     topCrumbs.instanceMatrix.needsUpdate = true
     if (topCrumbs.instanceColor) topCrumbs.instanceColor.needsUpdate = true
     crumbleLayer.add(topCrumbs)
-    disposables.push(topCrumbMat)
+    disposables.push(topCrumbMat, topCrumbs)
 
     // 5. Standing Embossed Caramelised Biscuit
     const biscuitLayer = addLayer(1.02, 0.72)
@@ -804,10 +812,12 @@ export function Cheesecake3D() {
       cancelAnimationFrame(rafId)
       ro.disconnect()
       io.disconnect()
+      reducedQuery.removeEventListener('change', onMotionChange)
       controls.dispose()
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
       disposables.forEach((d) => d.dispose())
       textures.forEach((t) => t.dispose())
+      scene.environment = null
       envRT.dispose()
       pmrem.dispose()
       renderer.dispose()

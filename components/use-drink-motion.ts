@@ -59,8 +59,13 @@ function brew(tl: Timeline, root: HTMLElement) {
 function drinks(tl: Timeline, root: HTMLElement) {
   // Prepare hand-drawn ink arrow paths for draw-in stroke reveal.
   root.querySelectorAll<SVGPathElement>('.note svg path').forEach((path) => {
-    const len = typeof path.getTotalLength === 'function' ? path.getTotalLength() : 140
-    gsap.set(path, { strokeDasharray: len, strokeDashoffset: len })
+    let len = 140
+    try {
+      len = (typeof path.getTotalLength === 'function' ? path.getTotalLength() : 140) || 140
+    } catch {
+      len = 140
+    }
+    gsap.set(path, { strokeDasharray: `${len} ${len + 2}`, strokeDashoffset: len + 2 })
   })
 
   for (const [name,start,end] of [['latte',.30,.38],['flat',.60,.68],['matcha',.92,1]] as const) {
@@ -68,7 +73,7 @@ function drinks(tl: Timeline, root: HTMLElement) {
     tl.fromTo(selector+' .word',{yPercent:26,opacity:0,scale:.95},
       {yPercent:0,opacity:1,scale:1,duration:.056,stagger:.007,ease:'power3.out'}, start-.062)
       .to(selector+' .note',{opacity:1, duration:.02, ease:'power2.out'},start-.02)
-      .to(selector+' .note svg path',{strokeDashoffset:0, duration:.032, stagger:.006, ease:'power2.out'},start-.018)
+      .to(selector+' .note svg path',{strokeDashoffset:0, duration:.032, stagger:.006, ease:'power2.out'},start-.02)
     if (end===1) continue
     tl.to(selector+' .note',{opacity:0,duration:.016, ease:'power2.in'}, end)
       .to(selector+' .word',{yPercent:-24,opacity:0,scale:.97,duration:.058,stagger:.008, ease:'power2.in'},end+.012)
@@ -132,7 +137,13 @@ export function useDrinkMotion(
       setReduced(false)
       let active = 0
       let settled = 0
-      function sync({progress}:ScrollTrigger) {
+      let entranceTweens: gsap.core.Tween[] = []
+      function killEntrance() {
+        if (entranceTweens.length === 0) return
+        entranceTweens.forEach(tw => tw.kill())
+        entranceTweens = []
+      }
+      function syncProgress(progress: number) {
         const index = stops.reduce((best,stop,i)=>
           Math.abs(stop.at-progress)<Math.abs(stops[best].at-progress)?i:best,0)
         if(index!==active) {
@@ -140,21 +151,26 @@ export function useDrinkMotion(
           select(index)
         }
         const [from,to]=stops[index].hold
-        if(index!==settled && progress>=from-.001 && progress<=to+.001) {
+        if(index!==settled && progress>=from-.008 && progress<=to+.008) {
           settled=index
           announce(stops[index].title)
         }
       }
-      // Gentle hero settle-in on initial arrival (transform-only so LCP & ScrollTrigger opacity stay pristine)
+      // Gentle hero settle-in on initial arrival (killed immediately if user starts scrolling)
       if (window.scrollY < 40) {
-        gsap.from('.brew-title', { y: 18, duration: 0.72, ease: 'power3.out', clearProps: 'y' })
-        gsap.from('.brew-art', { y: 20, scale: 0.96, duration: 0.85, delay: 0.06, ease: 'power3.out', clearProps: 'transform' })
-        gsap.from('.lineup button', { x: 18, duration: 0.58, stagger: 0.07, delay: 0.12, ease: 'power3.out', clearProps: 'transform' })
+        entranceTweens = [
+          gsap.from('.brew-title', { y: 18, duration: 0.72, ease: 'power3.out', overwrite: 'auto' }),
+          gsap.from('.brew-art', { y: 20, scale: 0.96, duration: 0.85, delay: 0.06, ease: 'power3.out', clearProps: 'transform' }),
+          gsap.from('.lineup button', { x: 18, duration: 0.58, stagger: 0.07, delay: 0.12, ease: 'power3.out', clearProps: 'transform' }),
+        ]
       }
       const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{
         trigger:root, start:'top top', end:()=>'+='+Math.max(0, root.offsetHeight-stage.offsetHeight),
-        scrub:.65, onUpdate:sync, onRefresh:sync,
+        scrub:.65,
+        onUpdate: (self) => { if (self.progress > 0.005) killEntrance() },
+        onRefresh: () => syncProgress(tl.progress()),
       }})
+      tl.eventCallback('onUpdate', () => syncProgress(tl.progress()))
       brew(tl,root)
       drinks(tl,root)
       ingredients(tl)

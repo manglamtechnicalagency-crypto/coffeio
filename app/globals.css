@@ -149,11 +149,11 @@ h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font
 .dish-3d{gap:clamp(18px,2.4vw,34px)}
 .burger-3d-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:480px}
 .burger-3d-canvas{width:86%;max-width:440px;aspect-ratio:1;cursor:grab;touch-action:pan-y}
-.burger-3d-canvas canvas{display:block;width:100%!important;height:100%!important}
+.burger-3d-canvas canvas{display:block;width:100%!important;height:100%!important;touch-action:pan-y!important}
 .burger-3d-canvas:active{cursor:grabbing}
 .burger-3d-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
 .burger-3d-hint{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.78;margin-right:4px}
-.burger-3d-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid #32201766;background:#fff6e8cc;color:var(--color-ink);font-size:13px;font-weight:700;transition:background-color .2s cubic-bezier(.22,1,.36,1),color .2s ease,border-color .2s ease,transform .15s ease}
+.burger-3d-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid #322017a6;background:#fff6e8cc;color:var(--color-ink);font-size:13px;font-weight:700;transition:background-color .2s cubic-bezier(.22,1,.36,1),color .2s ease,border-color .2s ease,transform .15s ease}
 .burger-3d-btn:hover,.burger-3d-btn[aria-pressed="true"]{background:var(--color-ink);color:var(--color-paper);border-color:var(--color-ink)}
 .burger-3d-btn:active{transform:scale(.96)}
 .dish-link{display:inline-flex;align-items:center;min-height:44px}
@@ -183,7 +183,8 @@ h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font
 .quiz-dots span.is-active{background:var(--color-ink)}
 .quiz-prompt{font:700 clamp(22px,2.2vw,34px)/1.12 var(--display);letter-spacing:-.025em;margin-bottom:18px}
 .quiz-options{display:grid;gap:10px}
-.quiz-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;padding:14px 18px;min-height:56px;border-radius:16px;border:1.5px solid #32201759;background:transparent;transition:background-color .2s cubic-bezier(.22,1,.36,1),border-color .2s ease,transform .16s cubic-bezier(.22,1,.36,1)}
+.quiz-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;padding:14px 18px;min-height:56px;border-radius:16px;border:1.5px solid #3220178a;background:transparent;transition:background-color .2s cubic-bezier(.22,1,.36,1),border-color .2s ease,transform .16s cubic-bezier(.22,1,.36,1)}
+.quiz-option-row{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
 .quiz-option:hover:not(:disabled){background:#3220170c;border-color:var(--color-ink);transform:translateY(-2px)}
 .quiz-option:active:not(:disabled){transform:scale(.985)}
 .quiz-option:disabled{cursor:default}
@@ -203,7 +204,7 @@ h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font
 .quiz-result-desc{margin-top:10px;font-size:15px;line-height:1.5;max-width:44ch}
 .quiz-pairing{margin-top:10px;font-size:14px}
 .quiz-save-form{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.quiz-input{flex:1 1 180px;min-height:44px;border-radius:999px;border:1.5px solid #32201773;background:var(--color-paper);color:var(--color-ink);padding:0 16px;font-size:15px}
+.quiz-input{flex:1 1 180px;min-height:44px;border-radius:999px;border:1.5px solid #3220178a;background:var(--color-paper);color:var(--color-ink);padding:0 16px;font-size:15px}
 .scratch-card{position:relative;border-radius:20px;min-height:220px;overflow:hidden;display:grid;place-items:center;padding:24px;text-align:center;border:1.5px solid #32201730}
 .scratch-reward{display:flex;flex-direction:column;align-items:center}
 .scratch-reward h3{font:800 clamp(24px,2.8vw,38px)/1.05 var(--display);letter-spacing:-.025em}
@@ -281,7 +282,7 @@ h2 em{font-family:var(--font-script);font-weight:600;letter-spacing:-.055em;font
   :root{--header:100px}
   .header .brand img{height:44px}
   footer .brand img{height:54px}
-  .header{grid-template-columns:1fr auto;grid-template-rows:54px 44px;padding-block:2px}
+  .header{grid-template-columns:1fr auto;grid-template-rows:54px 44px;padding-block:0}
   .header nav{grid-row:2;grid-column:1/-1;justify-content:center;gap:clamp(14px,6vw,28px)}
   .header>a:last-child{grid-row:1;grid-column:2;min-height:44px;padding-inline:16px;font-size:13px}
   .header nav a{padding-block:10px}

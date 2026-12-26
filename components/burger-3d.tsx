@@ -118,14 +118,14 @@ function makeBunPBR(isTop: boolean) {
   rCanvas.height = size
   const rctx = rCanvas.getContext('2d')!
 
-  // Lathe UV: y=0 at top of texture -> top/rim; check vertical gradient orientation
+  // Lathe UV: v=0 (canvas y=size) is base/rim, v=1 (canvas y=0) is crown apex
   const g = ctx.createLinearGradient(0, 0, 0, size)
   if (isTop) {
-    g.addColorStop(0.0, '#ebcb96')
-    g.addColorStop(0.14, '#e3ae62')
-    g.addColorStop(0.42, '#cb721f')
-    g.addColorStop(0.75, '#a8470d')
-    g.addColorStop(1.0, '#7d2f06')
+    g.addColorStop(0.0, '#7d2f06')
+    g.addColorStop(0.28, '#a8470d')
+    g.addColorStop(0.58, '#cb721f')
+    g.addColorStop(0.84, '#e3ae62')
+    g.addColorStop(1.0, '#ebcb96')
   } else {
     g.addColorStop(0.0, '#9b5817')
     g.addColorStop(0.32, '#c98532')
@@ -135,13 +135,13 @@ function makeBunPBR(isTop: boolean) {
   ctx.fillStyle = g
   ctx.fillRect(0, 0, size, size)
 
-  // Roughness: egg-washed crown is glossier (darker = smoother), skirt/bottom matte
+  // Roughness: egg-washed crown (canvas y=0) is glossier (darker = smoother), skirt matte
   const rg = rctx.createLinearGradient(0, 0, 0, size)
   if (isTop) {
-    rg.addColorStop(0.0, '#dcdcdc')
-    rg.addColorStop(0.32, '#b4b4b4')
-    rg.addColorStop(0.75, '#7c7c7c')
-    rg.addColorStop(1.0, '#6a6a6a')
+    rg.addColorStop(0.0, '#6a6a6a')
+    rg.addColorStop(0.3, '#7c7c7c')
+    rg.addColorStop(0.68, '#b4b4b4')
+    rg.addColorStop(1.0, '#dcdcdc')
   } else {
     rg.addColorStop(0.0, '#cfcfcf')
     rg.addColorStop(1.0, '#e8e8e8')
@@ -555,7 +555,8 @@ export function Burger3D() {
       return
     }
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reducedMotion = reducedQuery.matches
     const isCoarse = window.matchMedia('(pointer: coarse)').matches
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.75 : 2))
     renderer.setSize(container.clientWidth || 360, container.clientHeight || 360, false)
@@ -592,7 +593,7 @@ export function Burger3D() {
     camera.position.copy(defaultCam)
 
     const controls = new OrbitControls(camera, renderer.domElement)
-    controls.enableDamping = true
+    controls.enableDamping = !reducedMotion
     controls.dampingFactor = 0.08
     controls.enablePan = false
     controls.enableZoom = false
@@ -600,6 +601,13 @@ export function Burger3D() {
     controls.maxPolarAngle = Math.PI * 0.78
     controls.target.set(0, 0.15, 0)
     controls.update()
+    // Override OrbitControls inline touchAction so mobile vertical scroll passes through
+    renderer.domElement.style.touchAction = 'pan-y'
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches
+      controls.enableDamping = !reducedMotion
+    }
+    reducedQuery.addEventListener('change', onMotionChange)
 
     resetViewRef.current = () => {
       camera.position.copy(defaultCam)
@@ -777,6 +785,13 @@ export function Burger3D() {
     // 4. Glossy Juicy Tomato Slices (3 overlapping)
     const tomatoLayer = addLayer(0.11, 0.22)
     const tomatoGeo = new THREE.CylinderGeometry(0.68, 0.7, 0.115, 42)
+    const tomatoSideMat = new THREE.MeshPhysicalMaterial({
+      color: '#a8180c',
+      roughness: 0.24,
+      metalness: 0.0,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.14,
+    })
     const tomatoMat = new THREE.MeshPhysicalMaterial({
       map: tomatoPBR.map,
       normalMap: tomatoPBR.normalMap,
@@ -792,14 +807,14 @@ export function Burger3D() {
       [0.02, -0.01, -0.46, 0.03],
     ]
     tomatoPositions.forEach(([x, y, z, rz]) => {
-      const m = new THREE.Mesh(tomatoGeo, tomatoMat)
+      const m = new THREE.Mesh(tomatoGeo, [tomatoSideMat, tomatoMat, tomatoMat])
       m.position.set(x, y, z)
       m.rotation.set(rz * 0.5, 0, rz)
       m.castShadow = true
       m.receiveShadow = true
       tomatoLayer.add(m)
     })
-    disposables.push(tomatoGeo, tomatoMat)
+    disposables.push(tomatoGeo, tomatoSideMat, tomatoMat)
 
     // 5. Crisp Purple-White Red Onion Rings (4 fanned out)
     const onionLayer = addLayer(0.24, 0.48)
@@ -939,7 +954,7 @@ export function Burger3D() {
     seeds.instanceMatrix.needsUpdate = true
     if (seeds.instanceColor) seeds.instanceColor.needsUpdate = true
     topLayer.add(seeds)
-    disposables.push(topGeo, topMat, seedGeo, seedMat)
+    disposables.push(topGeo, topMat, seedGeo, seedMat, seeds)
 
     // Synchronous resize render avoids brief blank frames on viewport jumps
     const ro = new ResizeObserver(() => {
@@ -1014,10 +1029,12 @@ export function Burger3D() {
       cancelAnimationFrame(rafId)
       ro.disconnect()
       io.disconnect()
+      reducedQuery.removeEventListener('change', onMotionChange)
       controls.dispose()
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
       disposables.forEach((d) => d.dispose())
       textures.forEach((t) => t.dispose())
+      scene.environment = null
       envRT.dispose()
       pmrem.dispose()
       renderer.dispose()
