@@ -1,0 +1,36 @@
+# Codex master prompt — Coffeio, Bikaner • GPT Astra 6.3
+
+Work as a senior creative developer, motion designer and frontend engineer. Build or refine **Bikaner in Three Sips**, a responsive scroll-driven café website for Coffeio. Work directly in the current repository. Deliver a running implementation, not an outline, a mockup, an embedded video, or a sequence of video frames.
+
+**Use the existing work.** Read project instructions, inspect the current app, assets and package scripts, then run the baseline build. If the supplied Coffeio project is present, use it as the starting point. Preserve its design, improve any weak points, and replace concept assets with approved originals if provided. If the repository is empty, scaffold a Next.js App Router project with strict TypeScript, Tailwind CSS, shadcn/ui, GSAP ScrollTrigger and @gsap/react. Use the existing package manager and lockfile. Avoid unnecessary dependencies and rewrites. Do not deploy to production.
+
+**Reference direction.** Review these links if available. These are design cues from partial previews; do not claim to have watched inaccessible frames. Use original layouts and artwork.
+
+- https://pin.it/6PkLFSWrv — a milkshake dominates the page, oversized type surrounds the glass and the palette changes with the flavor. Apply this to three Coffeio drinks.
+- https://pin.it/1PEYvUoxf — the latte is surrounded by small tasting notes. Draw two short handwritten ingredient callouts per drink, with arrows aimed at real details. Do not invent roast or origin claims.
+- https://in.pinterest.com/pin/1114922451537812186/ — beans float across a product and large lettering. Place individual bean cutouts on separate paths, with different apparent depths. Remove them as matcha arrives.
+
+**Brand and content.** Use the spelling Coffeio. Confirm facts against https://www.coffeio.in/ and https://www.swiggy.com/city/bikaner/coffeio-chanakya-nagar-jnv-colony-rest956347. See https://www.district.in/dining/bikaner/coffeio-sadul-ganj for menu imagery. The brand is a café in JNV Colony, Bikaner, Rajasthan, India. Use the bundled REFERENCES.md for image sources. Do not hotlink reference photos, copy Pinterest assets or fabricate prices, opening hours, reviews, offers or availability.
+
+**Art direction.** Make the first screen a bold, full-bleed product poster. Use Bricolage Grotesque at display weight, DM Sans for navigation and Caveat for the hand lettering. Use the dark espresso ink #322017 and warm cream #FFF6E8. Keep the backdrop clean, with natural light, realistic contact shadows and a single dominant product. Use a text wordmark until Coffeio supplies its official logo. No generic card grids, excessive badges, hero video, autoplay sound, loading screen or fake checkout.
+
+**Opening interaction.** Keep the header accessible throughout: Coffeio, Drinks, Menu, Visit us, Order online. Place the drink at center, with huge words on either side on desktop. Put the headline above the drink on narrow screens. Keep the location, menu shortcut and accessible previous/next controls visible. Use native scrolling and a CSS sticky stage for the first sequence only. Drive a single reversible GSAP timeline with ScrollTrigger, scrub:true and precise progress stops at 0, .5 and 1. Use approximately 285svh on desktop and 225svh on touch screens. Ensure the first visible frame is complete before hydration.
+
+1. Iced Latte — pale blue #B6E3F3. A tilted glass with real-looking ice and espresso mixing into milk. Ink labels “Espresso” and “Cold milk.” Scatter six beans around the drink without obscuring labels, controls or letters.
+2. Flat White — apricot #FFB797. Raise the ceramic cup into the same visual center as the glass tilts away. Rotate the beans at different speeds. Reveal “Espresso” and “Microfoam.”
+3. Mango Matcha Latte — pale green #E0EDAA. Replace the cup with a layered green and golden glass. Reveal “Matcha” and “Mango” and move the beans out of the scene. Keep the full product name in accessible text.
+
+Animate the outgoing product upward with a controlled rotation and scale. Bring the next drink up from below. Stagger the split words and fade in labels after the new drink settles. Use transform and opacity, keep a readable resting pose around each stop, and ensure reverse scrolling restores the same composition. Do not intercept wheel or touch events. Previous/next must navigate to the same stops as scrolling. Use a single active index for the controls and screen reader announcements. At reduced motion, remove the long sticky sequence and switch the drinks instantly using the buttons.
+
+**After the drinks.** Release the sticky stage into a warm food spread titled “Something to eat?” Show the Spicy Paneer Burger and Biscoff Cheesecake as two large cutouts. Rotate them gently into place with scroll progress. Selecting either opens the corresponding menu category. Below that, use accessible shadcn/ui Tabs for Hot coffee, Cold drinks, Food and Desserts. Include Americano, Flat White, Pistachio Latte, Coffeio Longar Classic, Iced Latte, Iced Mocha, Iced Americano, Deconstructed Iced Coffee, Mango Matcha Latte, Peri Peri Paneer Popcorns, Nachos Chips & Dips, Spicy Paneer Burger and Biscoff Cheesecake. Keep the product data and links in one typed content file. Link to the full Swiggy listing. Finish with an intimate table photograph, “See you in Bikaner.”, visit details and a back-to-top link.
+
+- Address: 4D, 21, Sector 4, JNV Colony, Bikaner, Rajasthan 334003.
+- Call: tel:+919784560707
+- Directions: https://maps.app.goo.gl/74DKu1WL9os9HvUL7
+- Order online: https://onelink.to/coffeioapp
+
+**Assets and implementation.** Use the provided local WebP assets by default. For replacements, obtain approved transparent images with consistent lighting and complete glass, handle and plate edges. Use a landscape table photograph for the visit section. Document every asset's origin. Mark generated artwork as representative in the handoff. Optimize images, load fonts locally and prioritize only the first hero asset. Keep semantic content available without motion. Scope GSAP to element refs, register plugins safely, clean up timelines and media queries on unmount, and refresh measurements when needed. Avoid layout shifts, scroll traps, hydration warnings and unnecessary client-side code. Keep noindex until the concept is approved.
+
+**Acceptance checks.** Run lint, type checking and a production build. Test the actual build in a browser at 320×568, 390×844, 768×1024, 1366×768 and 1440×900. Inspect the three resting states and both transition midpoints. Test scroll forward and backward, arrow navigation, menu shortcuts, keyboard tabs, reduced motion and back to top. Check that no product is clipped, no bean obscures a label, no horizontal overflow occurs and the header remains readable over every section. Verify outbound URLs against source links; distinguish checking href values from testing live ordering. Fix failures before handoff.
+
+Return the runnable project, concise setup instructions, checks actually performed, an asset list, and any remaining items requiring the owner’s confirmation. If a reference or tool is unavailable, keep building and report the limitation accurately.

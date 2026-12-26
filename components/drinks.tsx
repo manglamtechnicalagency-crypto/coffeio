@@ -1,0 +1,110 @@
+'use client'
+
+import Image from 'next/image'
+import {useRef, useState} from 'react'
+import {ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, MapPin} from 'lucide-react'
+import {Button} from '@/components/ui/button'
+import {drinks, stops} from '@/lib/menu'
+import {BrewArtwork} from './brew-artwork'
+import {useDrinkMotion} from './use-drink-motion'
+
+function InkArrow() {
+  return <svg viewBox="0 0 100 60" fill="none" aria-hidden="true">
+    <path d="M3 8Q61 -6 94 53M76 46Q85 49 95 54L96 36"
+      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+}
+
+export function Drinks() {
+  const track = useRef<HTMLElement>(null)
+  const [current, setCurrent] = useState(0)
+  const [announcement, announce] = useState('')
+  const [reduced, setReduced] = useState(false)
+  useDrinkMotion(track, setCurrent, announce, setReduced)
+  const first = reduced ? 1 : 0
+  const last = stops.length-1
+
+  function choose(index:number) {
+    if (index<first || index>last) return
+    if (reduced) {
+      setCurrent(index)
+      announce(stops[index].title)
+      return
+    }
+    const root = track.current!
+    const top = window.scrollY + root.getBoundingClientRect().top
+    const distance = root.offsetHeight - root.querySelector<HTMLElement>('.stage')!.offsetHeight
+    window.scrollTo({top:top + distance * stops[index].at, behavior:'smooth'})
+  }
+
+  return <section id="drinks" aria-label="Bikaner in three sips" ref={track} className="track">
+    <div className="stage" data-scene={current}>
+      <div className="intro">
+        <h1 className="brew-title">Bikaner <em>in three</em> sips.</h1>
+        <BrewArtwork/>
+        <div className="lineup" role="group" aria-label="Jump to a drink" inert={current!==0}>
+          {drinks.map((drink,i)=><button key={drink.id} onClick={()=>choose(i+1)}>
+            <Image src={'/images/'+drink.id+'.webp'} width={1000} height={1000}
+              alt="" fetchPriority="low" draggable={false}/>
+            {drink.title} <ArrowUpRight aria-hidden size={19}/>
+          </button>)}
+        </div>
+      </div>
+      <div id="sips" aria-hidden="true">Bikaner in Three Sips</div>
+      {drinks.map((drink,i)=><div key={drink.id} className={'drink '+drink.id} aria-hidden={current!==i+1}>
+        <div className="wash" style={{backgroundColor:drink.color}}/>
+        <h2 className="sr-only">{drink.title}</h2>
+        <div className="display" aria-hidden="true">
+          {drink.lines.map(line=><span className="word" key={line}>{line}</span>)}
+        </div>
+        <div className="composition">
+          <div className="product">
+            {drink.id!=='flat' && <div className="milk" aria-hidden="true"/>}
+            <Image src={'/images/'+drink.id+'.webp'} alt={drink.alt} width={1000} height={1000}
+              loading={i===0?'eager':'lazy'} fetchPriority={i===0?'auto':'low'} draggable={false}/>
+            {drink.id==='flat' && <div className="foam" aria-hidden="true"/>}
+          </div>
+          <div className="note note-a">{drink.notes[0]}<InkArrow/></div>
+          <div className="note note-b">{drink.notes[1]}<InkArrow/></div>
+        </div>
+      </div>)}
+      <div className="ingredients" aria-hidden="true">
+        {Array.from({length:6},(_,i)=>
+          <span key={i} className={'bean b'+i}>
+            <Image src="/images/bean.webp" alt="" width={340} height={340} draggable={false}/>
+          </span>
+        )}
+        {['mango','leaf','leaf','mango','mango','leaf'].map((kind,i)=>
+          <span className={'fruit b'+i} key={i}>
+            <Image src={'/images/'+kind+'.svg'} width={140} height={140} alt="" draggable={false}/>
+          </span>
+        )}
+      </div>
+      <div className="tray">
+        <a tabIndex={0} className="location" href="#visit"><MapPin size={18} aria-hidden/> JNV Colony, Bikaner</a>
+        <button className="scroll-cue" onClick={()=>{
+          if (current===last) window.location.hash='menu'
+          else choose(current+1)
+        }}>
+          <ArrowDown size={18} aria-hidden/>{current===0?'Scroll to brew':current===last?'View menu':'Next sip'}
+        </button>
+        <a tabIndex={0} className="scroll-cue menu-cue" href="#menu"><ArrowDown size={18} aria-hidden/>View menu</a>
+        <div className="pager" role="group" aria-label="Choose a scene"
+          onKeyDown={event=>{
+            if (event.key==='ArrowLeft' || event.key==='ArrowRight') {
+              event.preventDefault()
+              choose(current+(event.key==='ArrowLeft'?-1:1))
+            }
+          }}>
+          <Button size="icon" variant="outline" aria-label="Previous drink" aria-disabled={current===first} onClick={()=>choose(current-1)}><ArrowLeft/></Button>
+          <div className="stops">
+            {stops.map(({title},i)=><button key={title} aria-label={title} title={title}
+              aria-current={current===i?'step':undefined} onClick={()=>choose(i)}/>)}
+          </div>
+          <Button size="icon" aria-label="Next drink" aria-disabled={current===last} onClick={()=>choose(current+1)}><ArrowRight/></Button>
+        </div>
+        <span className="sr-only" role="status" aria-atomic="true">{announcement}</span>
+      </div>
+    </div>
+  </section>
+}

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+  <defs>
+    <radialGradient id="f" cx=".2" cy=".24" r=".9">
+      <stop stop-color="#fff398"/><stop offset=".48" stop-color="#ffc520"/><stop offset="1" stop-color="#ed7902"/>
+    </radialGradient>
+    <linearGradient id="s" x2=".65" y2=".75">
+      <stop stop-color="#ffbd0e"/><stop offset="1" stop-color="#dd5300"/>
+    </linearGradient>
+    <filter id="skin">
+      <feTurbulence baseFrequency=".24" numOctaves="3" result="noise"/>
+      <feComposite in="noise" in2="SourceGraphic" operator="in"/>
+      <feColorMatrix type="saturate" values=".1"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer>
+      <feBlend in2="SourceGraphic" mode="soft-light"/>
+    </filter>
+  </defs>
+  <g filter="url(#skin)">
+    <path d="M12 44Q9 36 24 30L80 11Q91 7 100 16L126 42Q133 50 129 71L122 102Q120 113 110 116L53 132Q43 134 35 123L15 92Z" fill="url(#f)"/>
+    <path d="M14 40Q22 25 82 12Q92 9 100 17L125 44L56 65Q47 67 42 62Z" fill="#fff378" opacity=".5"/>
+    <path d="M53 69L126 46Q133 49 129 71L122 103Q120 113 110 116L52 131Q48 118 53 69" fill="url(#s)"/>
+    <path d="M17 42L43 63Q51 68 56 65L121 46M25 32L77 16" fill="none" stroke="#fff6a6" stroke-width="3" opacity=".75"/>
+    <path d="M114 75L111 103L78 116M32 68L32 88" fill="none" stroke="#ffe568" stroke-width="3" opacity=".33"/>
+  </g>
+</svg>
