@@ -13,6 +13,11 @@ export const cafe = {
   address: `${postalAddress.streetAddress}, ${postalAddress.addressLocality}, ${postalAddress.addressRegion} ${postalAddress.postalCode}`,
 }
 
+export const socials = [
+  { id: 'instagram', label: 'Instagram', handle: '@coffeio.in', href: 'https://www.instagram.com/coffeio.in' },
+  { id: 'facebook', label: 'Facebook', handle: 'Facebook', href: 'https://www.facebook.com/profile.php?id=61558767982698' },
+] as const
+
 export const drinks = [
   {id: 'latte', title: 'Iced Latte', lines: ['Iced', 'Latte'], notes: ['Espresso', 'Cold milk'], color: '#b6e3f3', alt: 'Espresso swirling into milk over ice in a tall glass'},
   {id: 'flat', title: 'Flat White', lines: ['Flat', 'White'], notes: ['Espresso', 'Microfoam'], color: '#ffb797', alt: 'A flat white with leaf-shaped latte art in a ceramic cup'},

@@ -1,4 +1,4 @@
-import { cafe, categories } from './menu'
+import { cafe, categories, socials } from './menu'
 
 // One production origin for canonical, crawler files, structured data and cards.
 // Never derive these URLs from a preview hostname.
@@ -22,6 +22,7 @@ export const cafeGraph = {
       url: siteUrl, telephone: cafe.tel.replace('tel:', ''), hasMap: cafe.directions,
       image: shareImage.url, logo: new URL('images/coffeio-logo.webp', siteUrl).href,
       address: { '@type': 'PostalAddress', ...cafe.postalAddress },
+      sameAs: socials.map(social => social.href),
       hasMenu: { '@id': siteUrl + '#menu' },
     },
     {

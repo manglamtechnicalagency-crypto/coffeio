@@ -9,7 +9,7 @@ import {Button} from '@/components/ui/button'
 import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs'
 import {Drinks} from './drinks'
 import {CafeQuiz} from './cafe-quiz'
-import {cafe,categories,pair,menuPrices,menuArtwork,priceSnapshot,swiggyCombos,type MenuCategoryId} from '@/lib/menu'
+import {cafe,categories,pair,menuPrices,menuArtwork,priceSnapshot,swiggyCombos,socials,type MenuCategoryId} from '@/lib/menu'
 
 gsap.registerPlugin(useGSAP,ScrollTrigger)
 
@@ -21,6 +21,23 @@ function Brand({eager = false}:{eager?:boolean}) {
 
 function ExternalNote() {
   return <span className="sr-only"> (opens in a new tab)</span>
+}
+
+function SocialIcon({ id }: { id: (typeof socials)[number]['id'] }) {
+  if (id === 'instagram') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="5" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+  )
 }
 
 export function CafePage({visitNotes}: {visitNotes: React.ReactNode}) {
@@ -207,9 +224,26 @@ export function CafePage({visitNotes}: {visitNotes: React.ReactNode}) {
       </section>
       {visitNotes}
     </main>
-    <footer className="flex items-center justify-between px-[5vw] py-6">
+    <footer className="site-footer">
       <Brand/>
-      <a className="inline-flex items-center gap-2 min-h-11 px-2 text-sm font-semibold" href="#drinks">Back to top <ArrowUp size={16} aria-hidden/></a>
+      <nav className="footer-socials" aria-label="Social media">
+        {socials.map(social => (
+          <a
+            key={social.id}
+            className="footer-social-link"
+            href={social.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${social.label} — ${social.handle}`}
+          >
+            <SocialIcon id={social.id}/>
+            <span>{social.handle}</span>
+            <ArrowUpRight size={14} aria-hidden/>
+            <ExternalNote/>
+          </a>
+        ))}
+      </nav>
+      <a className="footer-top" href="#drinks">Back to top <ArrowUp size={16} aria-hidden/></a>
     </footer>
   </div>
 }

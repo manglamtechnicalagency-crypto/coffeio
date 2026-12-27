@@ -34,6 +34,8 @@ test('skip link, menu keyboard navigation, fallback photos and café links', asy
     [/Full menu on Swiggy/, 'https://www.swiggy.com/city/bikaner/coffeio-chanakya-nagar-jnv-colony-rest956347'],
     [/Get directions/, 'https://maps.app.goo.gl/74DKu1WL9os9HvUL7'],
     [/97845 60707/, 'tel:+919784560707'],
+    [/Instagram — @coffeio\.in/, 'https://www.instagram.com/coffeio.in'],
+    [/Facebook — Facebook/, 'https://www.facebook.com/profile.php?id=61558767982698'],
   ] as const) {
     const links = await page.getByRole('link', { name }).all()
     expect(links.length, name.toString()).toBeGreaterThan(0)
