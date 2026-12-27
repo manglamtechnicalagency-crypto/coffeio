@@ -4,7 +4,7 @@ import { WebGLRenderer } from 'three'
 // WebGL disabled should get the dish photograph, not a renderer exception.
 export function createDishRenderer() {
   const canvas = document.createElement('canvas')
-  const options = { antialias: true, alpha: true, powerPreference: 'high-performance' } as const
+  const options = { antialias: true, alpha: true, powerPreference: 'default' } as const
   const context = canvas.getContext('webgl2', options)
   if (typeof WebGL2RenderingContext === 'undefined' || !(context instanceof WebGL2RenderingContext)) return null
   return new WebGLRenderer({ ...options, canvas, context })

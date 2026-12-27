@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import type { MenuCategoryId } from '@/lib/menu'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowRight,
   Check,
@@ -75,6 +75,10 @@ function validNonNeg(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
 }
 
+function validDay(value: unknown): string | null {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null
+}
+
 function readStats(): StoredStats {
   if (typeof window === 'undefined') return DEFAULT_STATS
   try {
@@ -82,38 +86,47 @@ function readStats(): StoredStats {
     const raw = v2 || window.localStorage.getItem(LEGACY_KEY)
     if (!raw) return DEFAULT_STATS
     const parsed = JSON.parse(raw) as Partial<StoredStats>
-    const board = Array.isArray(parsed.board)
-      ? parsed.board
-          .filter(
-            (e): e is LeaderboardEntry =>
-              !!e &&
-              typeof e.id === 'string' &&
-              typeof e.name === 'string' &&
-              typeof e.score === 'number' &&
-              Number.isFinite(e.score) &&
-              typeof e.total === 'number' &&
-              Number.isFinite(e.total) &&
-              e.total > 0 &&
-              typeof e.streak === 'number' &&
-              Number.isFinite(e.streak) &&
-              typeof e.day === 'string'
-          )
-          .slice(0, 5)
-      : []
+    const board = sortBoard(
+      Array.isArray(parsed.board)
+        ? parsed.board
+            .filter(
+              (e): e is LeaderboardEntry =>
+                !!e &&
+                typeof e.id === 'string' &&
+                typeof e.name === 'string' &&
+                typeof e.score === 'number' &&
+                Number.isFinite(e.score) &&
+                typeof e.total === 'number' &&
+                Number.isFinite(e.total) &&
+                e.total > 0 &&
+                e.score >= 0 &&
+                e.score <= e.total &&
+                typeof e.streak === 'number' &&
+                Number.isFinite(e.streak) &&
+                e.streak >= 0 &&
+                validDay(e.day) !== null
+            )
+            .map((e) => ({ ...e, name: sanitizeName(e.name) }))
+        : []
+    )
     const next: StoredStats = {
       streak: validNonNeg(parsed.streak),
-      lastTriviaDay: typeof parsed.lastTriviaDay === 'string' ? parsed.lastTriviaDay : null,
-      lastMoodDay: typeof parsed.lastMoodDay === 'string' ? parsed.lastMoodDay : null,
+      lastTriviaDay: validDay(parsed.lastTriviaDay),
+      lastMoodDay: validDay(parsed.lastMoodDay),
       bestScore: validNonNeg(parsed.bestScore),
       lastSip: parsed.lastSip && parsed.lastSip in sipResults ? parsed.lastSip : null,
       points: validNonNeg(parsed.points),
       nickname: typeof parsed.nickname === 'string' ? sanitizeName(parsed.nickname) : 'Bikaner Guest',
-      lastScratchDay: typeof parsed.lastScratchDay === 'string' ? parsed.lastScratchDay : null,
+      lastScratchDay: validDay(parsed.lastScratchDay),
       board,
     }
     if (!v2) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-      window.localStorage.removeItem(LEGACY_KEY)
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+        window.localStorage.removeItem(LEGACY_KEY)
+      } catch {
+        // Keep parsed v1 stats in memory even if migration write fails.
+      }
     }
     return next
   } catch {
@@ -121,11 +134,12 @@ function readStats(): StoredStats {
   }
 }
 
-function writeStats(next: StoredStats) {
+function writeStats(next: StoredStats): boolean {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    return true
   } catch {
-    // Ignore storage quota or private-browsing errors.
+    return false
   }
 }
 
@@ -160,6 +174,7 @@ function ScratchCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
   const cellsHit = useRef<Set<string>>(new Set())
+  const lastSize = useRef<{w: number; h: number; dpr: number} | null>(null)
 
   useEffect(() => {
     if (revealed) return
@@ -169,6 +184,9 @@ function ScratchCanvas({
       const rect = canvas.getBoundingClientRect()
       if (rect.width === 0 || rect.height === 0) return
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const prev = lastSize.current
+      if (prev && Math.abs(prev.w - rect.width) < 1 && Math.abs(prev.h - rect.height) < 1 && prev.dpr === dpr) return
+      lastSize.current = { w: rect.width, h: rect.height, dpr }
       canvas.width = Math.round(rect.width * dpr)
       canvas.height = Math.round(rect.height * dpr)
       const ctx = canvas.getContext('2d')
@@ -228,6 +246,7 @@ function ScratchCanvas({
     if (!ctx) return
     const x = clientX - rect.left
     const y = clientY - rect.top
+    if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return
     ctx.globalCompositeOperation = 'destination-out'
     ctx.beginPath()
     ctx.arc(x, y, 28, 0, Math.PI * 2)
@@ -275,7 +294,7 @@ function ScratchCanvas({
   )
 }
 
-export function CafeQuiz({
+export const CafeQuiz = memo(function CafeQuiz({
   onOpenMenuCategory,
 }: {
   onOpenMenuCategory: (category: MenuCategoryId) => void
@@ -291,7 +310,10 @@ export function CafeQuiz({
   const moodPromptRef = useRef<HTMLLegendElement>(null)
   const moodResultRef = useRef<HTMLHeadingElement>(null)
   const triviaPromptRef = useRef<HTMLLegendElement>(null)
+  const triviaNextRef = useRef<HTMLButtonElement>(null)
   const triviaResultRef = useRef<HTMLHeadingElement>(null)
+  const scratchCopyRef = useRef<HTMLButtonElement>(null)
+  const emptyCtaRef = useRef<HTMLButtonElement>(null)
   const savedNoteRef = useRef<HTMLParagraphElement>(null)
   const copyTimerRef = useRef<number | null>(null)
 
@@ -314,6 +336,15 @@ export function CafeQuiz({
 
   // Sync trigger for storage events and midnight rollover
   const [storageVersion, setStorageVersion] = useState(0)
+  const [sessionStats, setSessionStats] = useState<StoredStats | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(null)
+  const [triviaDay, setTriviaDay] = useState(() => (isClient ? getLocalDayKey() : ''))
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -331,34 +362,60 @@ export function CafeQuiz({
     return () => {
       window.removeEventListener('storage', onStorage)
       window.clearTimeout(timer)
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
     }
   }, [storageVersion])
 
   const today = isClient ? getLocalDayKey() : ''
   const yesterday = isClient ? getYesterdayKey() : ''
-  const questions = isClient ? getDailyTrivia(today) : triviaBank.slice(0, 3)
-  const dailyPerk = isClient ? getDailyPerk(today) : dailyPerks[0]
+  const storageUnavailable = useMemo(() => {
+    if (!isClient) return false
+    try {
+      const k = '__coffeio_probe__'
+      window.localStorage.setItem(k, '1')
+      window.localStorage.removeItem(k)
+      return false
+    } catch {
+      return true
+    }
+  }, [isClient])
 
-  const stats: StoredStats = (() => {
+  useEffect(() => {
+    if (!isClient || triviaDay === today) return
+    queueMicrotask(() => {
+      const rolledOver = triviaDay !== ''
+      setTriviaDay(today)
+      if (!rolledOver) return
+      setTriviaStep(0)
+      setSelectedOption(null)
+      setScore(0)
+      setTriviaDone(false)
+      setSavedToBoard(false)
+      setTriviaEarnedToday(0)
+    })
+  }, [isClient, today, triviaDay])
+
+  const questions = useMemo(() => (isClient ? getDailyTrivia(today) : triviaBank.slice(0, 3)), [isClient, today])
+  const dailyPerk = useMemo(() => (isClient ? getDailyPerk(today) : dailyPerks[0]), [isClient, today])
+
+  const stats: StoredStats = useMemo(() => {
     void storageVersion
     if (!isClient) return DEFAULT_STATS
-    const saved = readStats()
+    const saved = sessionStats ?? readStats()
     const activeStreak =
       saved.lastTriviaDay === today || saved.lastTriviaDay === yesterday ? saved.streak : 0
     return { ...saved, streak: activeStreak }
-  })()
+  }, [isClient, sessionStats, storageVersion, today, yesterday])
 
   const scratchRevealed = isClient && stats.lastScratchDay === today
   const rank = getCafeRank(stats.points)
 
-  function focusSoon(el: HTMLElement | null) {
-    if (!el) return
-    requestAnimationFrame(() => el.focus({ preventScroll: true }))
+  function focusSoon(ref: { current: HTMLElement | null }) {
+    // Result headings and replay prompts mount after the click handler returns.
+    requestAnimationFrame(() => ref.current?.focus())
   }
 
   function saveStats(updated: StoredStats) {
-    writeStats(updated)
+    setSessionStats(writeStats(updated) ? null : updated)
     setStorageVersion((v) => v + 1)
   }
 
@@ -372,7 +429,7 @@ export function CafeQuiz({
       const nextStep = moodStep + 1
       setMoodStep(nextStep)
       setFeedback(`Question ${nextStep + 1} of ${moodQuestions.length}: ${moodQuestions[nextStep].prompt}`)
-      focusSoon(moodPromptRef.current)
+      focusSoon(moodPromptRef)
       return
     }
     const winner = resolveSip(next)
@@ -390,7 +447,7 @@ export function CafeQuiz({
     setFeedback(
       `Your Coffeio sip is ${sipResults[winner].title}.${earned ? ' Plus 10 points!' : ''}`
     )
-    focusSoon(moodResultRef.current)
+    focusSoon(moodResultRef)
   }
 
   function resetMood() {
@@ -399,11 +456,12 @@ export function CafeQuiz({
     setSipResult(null)
     setCopiedKey(null)
     setFeedback(`Question 1 of ${moodQuestions.length}: ${moodQuestions[0].prompt}`)
-    focusSoon(moodPromptRef.current)
+    focusSoon(moodPromptRef)
   }
 
   async function copyText(key: string, text: string, msg: string) {
     let ok = false
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text)
@@ -416,16 +474,20 @@ export function CafeQuiz({
         ta.style.opacity = '0'
         document.body.appendChild(ta)
         ta.select()
+        ta.setSelectionRange(0, text.length)
         ok = document.execCommand('copy')
         document.body.removeChild(ta)
+        prevFocus?.focus()
       }
     } catch {
       ok = false
     }
     if (!ok) {
+      setCopyError('Could not copy automatically. Please copy manually.')
       setFeedback('Could not copy automatically.')
       return
     }
+    setCopyError(null)
     setCopiedKey(key)
     setFeedback(msg)
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
@@ -444,6 +506,7 @@ export function CafeQuiz({
     } else {
       setFeedback(`Not quite. ${q.fact}`)
     }
+    focusSoon(triviaNextRef)
   }
 
   function nextTrivia() {
@@ -452,7 +515,7 @@ export function CafeQuiz({
       setTriviaStep(nextStep)
       setSelectedOption(null)
       setFeedback(`Question ${nextStep + 1} of ${questions.length}: ${questions[nextStep].prompt}`)
-      focusSoon(triviaPromptRef.current)
+      focusSoon(triviaPromptRef)
       return
     }
     setTriviaDone(true)
@@ -479,12 +542,13 @@ export function CafeQuiz({
     setFeedback(
       `Quiz complete. You scored ${score} out of ${questions.length}${earned ? ` and earned ${earned} points` : ' (daily points already claimed today)'}.`
     )
-    focusSoon(triviaResultRef.current)
+    focusSoon(triviaResultRef)
   }
 
   function saveScoreToBoard() {
     const cleanName = sanitizeName(draftName)
     const currentDay = getLocalDayKey()
+    const fresh = sessionStats ?? readStats()
     const entry: LeaderboardEntry = {
       id: makeEntryId(currentDay),
       name: cleanName,
@@ -493,16 +557,18 @@ export function CafeQuiz({
       streak: stats.streak,
       day: currentDay,
     }
-    const nextBoard = sortBoard([...stats.board, entry])
-    saveStats({ ...stats, nickname: cleanName, board: nextBoard })
+    const nextBoard = sortBoard([...fresh.board, entry])
+    saveStats({ ...fresh, nickname: cleanName, board: nextBoard })
     setSavedToBoard(true)
     setFeedback(`Saved ${cleanName} to the leaderboard.`)
-    focusSoon(savedNoteRef.current)
+    focusSoon(savedNoteRef)
   }
 
   function clearBoard() {
-    saveStats({ ...stats, board: [] })
+    const fresh = sessionStats ?? readStats()
+    saveStats({ ...fresh, board: [] })
     setFeedback('Leaderboard cleared on this device.')
+    focusSoon(emptyCtaRef)
   }
 
   function replayTrivia() {
@@ -513,18 +579,20 @@ export function CafeQuiz({
     setSavedToBoard(false)
     setTriviaEarnedToday(0)
     setFeedback(`Question 1 of ${questions.length}: ${questions[0].prompt}`)
-    focusSoon(triviaPromptRef.current)
+    focusSoon(triviaPromptRef)
   }
 
   function revealDailyScratch() {
     const currentDay = getLocalDayKey()
-    if (stats.lastScratchDay === currentDay) return
+    const fresh = sessionStats ?? readStats()
+    if (fresh.lastScratchDay === currentDay) return
     saveStats({
-      ...stats,
+      ...fresh,
       lastScratchDay: currentDay,
-      points: stats.points + 15,
+      points: fresh.points + 15,
     })
     setFeedback(`Daily perk unlocked: ${dailyPerk.title}. Code ${dailyPerk.code}. Plus 15 points!`)
+    focusSoon(scratchCopyRef)
   }
 
   const currentMood = moodQuestions[moodStep]
@@ -567,6 +635,8 @@ export function CafeQuiz({
       </div>
 
       <div className="quiz-card">
+        {(sessionStats || storageUnavailable) && <p role="status">Storage is unavailable. Progress lasts until you reload this page.</p>}
+        {copyError && <p role="alert" className="text-sm font-medium mb-3">{copyError}</p>}
         <Tabs
           value={mode}
           onValueChange={(v) => {
@@ -622,7 +692,7 @@ export function CafeQuiz({
                     className="quiz-back"
                     onClick={() => {
                       setMoodStep(moodStep - 1)
-                      focusSoon(moodPromptRef.current)
+                      focusSoon(moodPromptRef)
                     }}
                   >
                     Back to previous question
@@ -736,7 +806,7 @@ export function CafeQuiz({
                       </strong>
                       {currentTrivia.fact}
                     </p>
-                    <Button onClick={nextTrivia} className="mt-4">
+                    <Button ref={triviaNextRef} onClick={nextTrivia} className="mt-4">
                       {triviaStep < questions.length - 1 ? 'Next question' : 'See score'}{' '}
                       <ArrowRight aria-hidden />
                     </Button>
@@ -759,7 +829,7 @@ export function CafeQuiz({
                         : '— Time for a visit!'}
                   </h3>
                   <p className="quiz-result-desc">
-                    Fresh set of {questions.length} unlocks tomorrow from our {triviaBank.length}-question café bank.
+                    Play again for practice, or come back tomorrow for a fresh set of {questions.length} from our {triviaBank.length}-question café bank.
                     {stats.streak > 0 ? ` You are on a ${stats.streak}-day streak.` : ''}
                   </p>
                   {!savedToBoard ? (
@@ -799,7 +869,7 @@ export function CafeQuiz({
                     <Button variant="outline" onClick={() => setMode('board')}>
                       View leaderboard <ArrowRight aria-hidden />
                     </Button>
-                    <Button variant="ghost" onClick={() => setMode('scratch')}>
+                    <Button variant="outline" onClick={() => setMode('scratch')}>
                       <Gift aria-hidden /> Daily scratch
                     </Button>
                   </div>
@@ -837,6 +907,7 @@ export function CafeQuiz({
                 ) : (
                   <>
                     <Button
+                      ref={scratchCopyRef}
                       onClick={() =>
                         copyText(
                           'perk',
@@ -904,7 +975,7 @@ export function CafeQuiz({
               ) : (
                 <div className="quiz-board-empty">
                   <p>No scores saved yet. Finish a round of Daily trivia to claim #1!</p>
-                  <Button onClick={() => setMode('trivia')} className="mt-3">
+                  <Button ref={emptyCtaRef} onClick={() => setMode('trivia')} className="mt-3">
                     Play Daily trivia <ArrowRight aria-hidden />
                   </Button>
                 </div>
@@ -925,7 +996,7 @@ export function CafeQuiz({
                   {copiedKey === 'board' ? 'Copied!' : 'Challenge a friend'}
                 </Button>
                 {stats.board.length > 0 && (
-                  <Button variant="ghost" onClick={clearBoard}>
+                  <Button variant="outline" onClick={clearBoard}>
                     <Trash2 aria-hidden /> Clear board
                   </Button>
                 )}
@@ -942,4 +1013,4 @@ export function CafeQuiz({
       </div>
     </section>
   )
-}
+})

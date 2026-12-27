@@ -25,6 +25,7 @@ const caveat = localFont({
 })
 
 export const metadata: Metadata = {
+  title: { default: 'Coffeio Café, Bikaner', template: '%s | Coffeio' },
   metadataBase: new URL(siteUrl),
   icons: {
     icon: [

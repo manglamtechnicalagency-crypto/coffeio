@@ -8,9 +8,9 @@ const buttonVariants = cva(
   'inline-flex shrink-0 items-center justify-center gap-2.5 rounded-full font-semibold text-sm whitespace-nowrap transition-colors disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-4 [&_svg]:size-4',
   {variants: {
     variant: {
-      default: 'bg-ink text-paper hover:bg-[#633529]',
+      default: 'bg-ink text-paper hover:bg-[#633529] focus-visible:outline-ink',
       outline: 'border border-current hover:bg-ink hover:text-paper',
-      light: 'bg-paper text-ink hover:bg-sky',
+      light: 'bg-paper text-ink hover:bg-sky focus-visible:outline-paper',
       ghost: 'hover:underline underline-offset-4',
     },
     size: {default: 'min-h-12 px-6', icon: 'size-11', small: 'min-h-11 px-5'},

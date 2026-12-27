@@ -1,5 +1,6 @@
 'use client'
 
+import { enableCameraKeys } from './dish-viewer'
 import Image from 'next/image'
 import { createDishRenderer } from '@/lib/dish-renderer'
 import { useEffect, useRef, useState } from 'react'
@@ -184,9 +185,8 @@ function makeCaramelPBR(size: number) {
   return { map, normalMap: heightToNormal(hc, 1.9) }
 }
 
-function makeBiscuitFacePBR() {
-  const w = 512
-  const h = 256
+function makeBiscuitFacePBR(w = 512) {
+  const h = Math.round(w / 2)
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
@@ -403,10 +403,12 @@ export function Cheesecake3D() {
   const [exploded, setExploded] = useState(false)
   const [failed, setFailed] = useState(false)
   const explodedRef = useRef(false)
+  const requestFrameRef = useRef<(() => void) | null>(null)
   const resetViewRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     explodedRef.current = exploded
+    requestFrameRef.current?.()
   }, [exploded])
 
   useEffect(() => {
@@ -427,17 +429,20 @@ export function Cheesecake3D() {
     const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     let reducedMotion = reducedQuery.matches
     const isCoarse = window.matchMedia('(pointer: coarse)').matches
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.75 : 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.5 : 2))
     renderer.setSize(container.clientWidth || 360, container.clientHeight || 360, false)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 0.98
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate = true
     container.appendChild(renderer.domElement)
 
-    const onContextLost = (e: Event) => {
-      e.preventDefault()
+    let contextLost = false
+    const onContextLost = () => {
+      contextLost = true
       setFailed(true)
     }
     renderer.domElement.addEventListener('webglcontextlost', onContextLost)
@@ -466,22 +471,23 @@ export function Cheesecake3D() {
     controls.dampingFactor = 0.08
     controls.enablePan = false
     controls.enableZoom = false
+    const removeCameraKeys = enableCameraKeys(container, controls)
     controls.minPolarAngle = Math.PI * 0.16
     controls.maxPolarAngle = Math.PI * 0.76
     controls.target.set(0.18, 0.20, 0)
     controls.update()
+    controls.saveState()
     // Override OrbitControls inline touchAction so mobile vertical scroll passes through
     renderer.domElement.style.touchAction = 'pan-y'
     const onMotionChange = (e: MediaQueryListEvent) => {
       reducedMotion = e.matches
       controls.enableDamping = !reducedMotion
+      requestFrameRef.current?.()
     }
     reducedQuery.addEventListener('change', onMotionChange)
 
     resetViewRef.current = () => {
-      camera.position.copy(defaultCam)
-      controls.target.set(0.18, 0.20, 0)
-      controls.update()
+      controls.reset()
       renderer.render(scene, camera)
     }
 
@@ -520,7 +526,7 @@ export function Cheesecake3D() {
     const crustPBR = makeCrustPBR(texSize)
     const creamPBR = makeCreamPBR(texSize)
     const caramelPBR = makeCaramelPBR(texSize)
-    const biscuitPBR = makeBiscuitFacePBR()
+    const biscuitPBR = makeBiscuitFacePBR(isCoarse ? 256 : 512)
     const shadowTex = makeShadowTexture()
 
     textures.push(
@@ -570,7 +576,7 @@ export function Cheesecake3D() {
     // 1. Spiced Biscuit Crumb Base
     const crustLayer = addLayer(-0.62, -0.38)
     const crustGeo = buildWedgeGeometry(WEDGE_R, WEDGE_ANGLE, 0.276, 'crust')
-    const crustMat = new THREE.MeshPhysicalMaterial({
+    const crustMat = new THREE.MeshStandardMaterial({
       map: crustPBR.map,
       roughnessMap: crustPBR.roughnessMap,
       normalMap: crustPBR.normalMap,
@@ -591,7 +597,7 @@ export function Cheesecake3D() {
       metalness: 0.0,
     })
     const baseCrumbs = new THREE.InstancedMesh(crumbGeo, crumbMat, 140)
-    baseCrumbs.castShadow = true
+    baseCrumbs.castShadow = false
     baseCrumbs.receiveShadow = true
     const dummy = new THREE.Object3D()
     const col = new THREE.Color()
@@ -697,7 +703,7 @@ export function Cheesecake3D() {
     bedMesh.castShadow=bedMesh.receiveShadow=true; crumbleLayer.add(bedMesh); disposables.push(bed)
     const count = isCoarse ? 150 : 200
     const topCrumbs = new THREE.InstancedMesh(crumbGeo, topCrumbMat, count)
-    topCrumbs.castShadow = true
+    topCrumbs.castShadow = false
     topCrumbs.receiveShadow = true
     const rng2 = createRng(909)
     for (let i = 0; i < count; i++) {
@@ -732,7 +738,7 @@ export function Cheesecake3D() {
       roughness: 0.9,
       metalness: 0.0,
     })
-    const biscuitFaceMat = new THREE.MeshPhysicalMaterial({
+    const biscuitFaceMat = new THREE.MeshStandardMaterial({
       map: biscuitPBR.map,
       normalMap: biscuitPBR.normalMap,
       normalScale: new THREE.Vector2(1.4, 1.4),
@@ -747,7 +753,17 @@ export function Cheesecake3D() {
     biscuitLayer.add(biscuitMesh)
     disposables.push(biscuitGeo, biscuitSideMat, biscuitFaceMat)
 
-    // Sync resize render prevents blank frame during viewport transitions
+    // Sync resize render prevents blank frame during viewport transitions (skip when offscreen)
+    let visible = false
+    let docVisible = !document.hidden
+    let rafId = 0
+    let lastTime = performance.now()
+    let elapsed = 0
+    let disposed = false
+    let inTick = false
+    let prevExpFactor = -1
+    let shadowDirty = true
+
     const ro = new ResizeObserver(() => {
       if (!container) return
       const w = Math.max(1, Math.round(container.clientWidth))
@@ -755,40 +771,38 @@ export function Cheesecake3D() {
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h, false)
-      renderer.render(scene, camera)
+      if (visible && docVisible) renderer.render(scene, camera)
     })
     ro.observe(container)
 
-    let visible = false
-    let rafId = 0
-    let lastTime = performance.now()
-    let elapsed = 0
-    let disposed = false
-
     const tick = (now: number) => {
-      if (disposed || !visible) {
+      if (disposed || !visible || !docVisible) {
         rafId = 0
         return
       }
-      rafId = requestAnimationFrame(tick)
+      inTick = true
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000))
       lastTime = now
 
       elapsed += dt
       const expFactor = explodedRef.current ? 1 : 0
-      const lerpT = reducedMotion ? 1 : Math.min(1, dt * 8)
+      const lerpT = reducedMotion ? 1 : 1 - Math.exp(-8 * dt)
+      let layersMoving = false
       layers.forEach((layer) => {
         const targetY = layer.baseY + layer.explodeOffset * expFactor
-        layer.group.position.y += (targetY - layer.group.position.y) * lerpT
+        const delta = targetY - layer.group.position.y
+        if (Math.abs(delta) > 0.001) layersMoving = true
+        layer.group.position.y += delta * lerpT
       })
 
       const targetScale = expFactor ? 0.62 : 1
-      const scaleT = reducedMotion ? 1 : Math.min(1, dt * 7)
+      const scaleT = reducedMotion ? 1 : 1 - Math.exp(-7 * dt)
       const nextScale = root.scale.x + (targetScale - root.scale.x) * scaleT
       root.scale.setScalar(nextScale)
       const targetRootY = expFactor ? -0.22 : Math.sin(elapsed * 1.3 + 1.2) * 0.045
 
-      if (!reducedMotion && !dragging) {
+      const rotating = !reducedMotion && !dragging
+      if (rotating) {
         root.rotation.y += dt * 0.24
         root.position.y += (targetRootY - root.position.y) * scaleT
       } else {
@@ -800,21 +814,41 @@ export function Cheesecake3D() {
         : expFactor ? 0.84 : 1 - Math.sin(elapsed * 1.3 + 1.2) * 0.03
       shadowMesh.scale.set(shadowScale, shadowScale, shadowScale)
 
+      if (shadowDirty || layersMoving || rotating || expFactor !== prevExpFactor) {
+        renderer.shadowMap.needsUpdate = true
+        shadowDirty = false
+        prevExpFactor = expFactor
+      }
+
       controls.update()
       renderer.render(scene, camera)
+      inTick = false
+      // Static dishes only need another frame after an interaction or resize.
+      rafId = reducedMotion ? 0 : requestAnimationFrame(tick)
     }
 
     const startLoop = () => {
-      if (!rafId && !disposed && visible) {
-        lastTime = performance.now()
-        rafId = requestAnimationFrame(tick)
-      }
+      if (inTick || rafId || disposed || !visible || !docVisible) return
+      lastTime = performance.now()
+      rafId = requestAnimationFrame(tick)
     }
 
+    const onVisibility = () => {
+      docVisible = !document.hidden
+      if (docVisible && visible) startLoop()
+      else if (rafId) {
+        cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    requestFrameRef.current = startLoop
+    controls.addEventListener('change', startLoop)
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries[0]?.isIntersecting ?? true
-        if (visible) startLoop()
+        if (visible && docVisible) startLoop()
         else if (rafId) {
           cancelAnimationFrame(rafId)
           rafId = 0
@@ -825,26 +859,34 @@ export function Cheesecake3D() {
     io.observe(container)
 
     let dragging = false
-    controls.addEventListener('start', () => {
-      dragging = true
-    })
-    controls.addEventListener('end', () => {
-      dragging = false
-    })
+    const onDragStart = () => { dragging = true }
+    const onDragEnd = () => { dragging = false }
+    controls.addEventListener('start', onDragStart)
+    controls.addEventListener('end', onDragEnd)
 
     return () => {
       disposed = true
       if (rafId) cancelAnimationFrame(rafId)
       ro.disconnect()
       io.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
       reducedQuery.removeEventListener('change', onMotionChange)
+      controls.removeEventListener('change', startLoop)
+      controls.removeEventListener('start', onDragStart)
+      controls.removeEventListener('end', onDragEnd)
+      requestFrameRef.current = null
+      resetViewRef.current = null
+      removeCameraKeys()
       controls.dispose()
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
+      key.shadow.dispose()
+      key.dispose()
       disposables.forEach((d) => d.dispose())
       textures.forEach((t) => t.dispose())
       scene.environment = null
       envRT.dispose()
       pmrem.dispose()
+      if (!contextLost) renderer.forceContextLoss()
       renderer.dispose()
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement)
@@ -871,7 +913,8 @@ export function Cheesecake3D() {
         ref={mountRef}
         className="burger-3d-canvas"
         role="img"
-        aria-label="Interactive 3D Biscoff Cheesecake slice. Drag to rotate 360 degrees."
+        tabIndex={0}
+        aria-label="Interactive 3D Biscoff Cheesecake slice. Drag or use the arrow keys to rotate."
       />
       <div className="burger-3d-controls">
         <span className="burger-3d-hint">Drag to spin 3D</span>

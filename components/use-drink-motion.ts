@@ -5,12 +5,13 @@ import {ScrollTrigger} from 'gsap/ScrollTrigger'
 import {stops} from '@/lib/menu'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
+ScrollTrigger.config({ ignoreMobileResize: true })
 
 type Timeline = gsap.core.Timeline
 
 function brew(tl: Timeline, root: HTMLElement) {
-  tl.to('.brew-title', {opacity:0, yPercent:-6, duration:.085, ease:'power2.inOut'}, .055)
-    .to('.lineup', {autoAlpha:0, yPercent:-12, duration:.09, ease:'power2.inOut'}, .065)
+  tl.to('.brew-title span', {opacity:0, yPercent:-6, duration:.085, ease:'power2.inOut'}, .055)
+    .to('.lineup > div', {autoAlpha:0, yPercent:-12, duration:.09, ease:'power2.inOut'}, .065)
     .to('.roast', {rotation:-14, duration:.09, ease:'power2.inOut'}, .06)
     .to('.half', {
       xPercent:i=>i?28:-28, rotation:i=>i?29:-29,
@@ -132,15 +133,16 @@ export function useDrinkMotion(
     media.add('(prefers-reduced-motion: reduce)',()=>{
       setReduced(true)
       select(1)
+      announce(stops[1].title)
     })
     media.add('(prefers-reduced-motion: no-preference)',()=>{
       setReduced(false)
-      let active = 0
-      let settled = 0
+      let active = -1
+      let settled = -1
       let entranceTweens: gsap.core.Tween[] = []
       function killEntrance() {
         if (entranceTweens.length === 0) return
-        entranceTweens.forEach(tw => tw.kill())
+        entranceTweens.forEach(tw => tw.progress(1).kill())
         entranceTweens = []
       }
       function syncProgress(progress: number) {
@@ -159,14 +161,14 @@ export function useDrinkMotion(
       // Gentle hero settle-in on initial arrival (killed immediately if user starts scrolling)
       if (window.scrollY < 40) {
         entranceTweens = [
-          gsap.from('.brew-title', { y: 18, duration: 0.72, ease: 'power3.out', overwrite: 'auto' }),
+          gsap.from('.brew-title span', { y: 18, duration: 0.72, ease: 'power3.out', overwrite: 'auto' }),
           gsap.from('.brew-art', { y: 20, scale: 0.96, duration: 0.85, delay: 0.06, ease: 'power3.out', clearProps: 'transform' }),
           gsap.from('.lineup button', { x: 18, duration: 0.58, stagger: 0.07, delay: 0.12, ease: 'power3.out', clearProps: 'transform' }),
         ]
       }
       const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{
         trigger:root, start:'top top', end:()=>'+='+Math.max(0, root.offsetHeight-stage.offsetHeight),
-        scrub:.65,
+        scrub:.22,
         onUpdate: (self) => { if (self.progress > 0.005) killEntrance() },
         onRefresh: () => syncProgress(tl.progress()),
       }})
@@ -176,15 +178,30 @@ export function useDrinkMotion(
       ingredients(tl)
       stops.forEach(stop=>tl.addLabel(stop.title,stop.at))
       tl.to({}, {duration:1},0)
-      let disposed=false
-      const images=Array.from(root.querySelectorAll<HTMLImageElement>('img[loading=eager]'))
-      const waits: Promise<unknown>[] = images.map(img =>
-        typeof img.decode === 'function' ? img.decode() : Promise.resolve()
-      )
-      if (document.fonts?.ready) waits.unshift(document.fonts.ready)
-      Promise.allSettled(waits)
-        .then(()=>{if(!disposed) ScrollTrigger.refresh()})
-      return ()=>{disposed=true}
+      syncProgress(tl.progress())
+      // Keep the same normalized scroll position when rotation changes the sticky distance.
+      // Ignore tiny mobile URL-bar height shifts; leave direct links to menu/quiz alone.
+      let lastWidth = window.innerWidth
+      let distance = root.offsetHeight - stage.offsetHeight
+      const onResize = () => {
+        const nextWidth = window.innerWidth
+        const prevDistance = distance
+        const next = root.offsetHeight - stage.offsetHeight
+        const widthChanged = nextWidth !== lastWidth
+        lastWidth = nextWidth
+        if (next === prevDistance || (!widthChanged && Math.abs(next - prevDistance) < 40)) return
+        const progress = prevDistance > 0 ? -root.getBoundingClientRect().top / prevDistance : 0
+        const top = window.scrollY + root.getBoundingClientRect().top
+        distance = next
+        if (next > 0 && progress > 0 && progress <= 1) {
+          window.scrollTo({top: top + next * progress, behavior: 'instant'})
+          ScrollTrigger.refresh()
+        }
+      }
+      // Both heights use svh. A global refresh after image decode can cancel
+      // native smooth scrolling if the visitor has already chosen a drink.
+      window.addEventListener('resize', onResize)
+      return ()=>window.removeEventListener('resize', onResize)
     })
     return ()=>media.revert()
   },{scope:track})

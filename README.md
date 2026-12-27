@@ -69,6 +69,17 @@ python -m http.server 4317 --bind 127.0.0.1 --directory out
 
 Open [http://localhost:4317](http://localhost:4317). Check desktop and mobile layouts, keyboard navigation, reduced-motion behavior, 3D interactions and image fallbacks before releasing a change.
 
+### Local QA
+
+After `npm ci`, install the test browsers once and run the checks:
+
+```bash
+npx playwright install chromium webkit
+npm run qa:full
+```
+
+This runs lint, TypeScript, the static export, and the Playwright browser suite. For a repeat run against the existing export use `npm run qa`. See [QA.md](QA.md) for test coverage, setup, and manual checks.
+
 ## Project structure
 
 ```text

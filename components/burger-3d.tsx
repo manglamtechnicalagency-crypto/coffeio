@@ -1,5 +1,6 @@
 'use client'
 
+import { enableCameraKeys } from './dish-viewer'
 import Image from 'next/image'
 import { createDishRenderer } from '@/lib/dish-renderer'
 import { useEffect, useRef, useState } from 'react'
@@ -320,8 +321,7 @@ function makePaneerPBR(size = 512) {
   return { map, roughnessMap, normalMap }
 }
 
-function makeMayoPBR() {
-  const size = 256
+function makeMayoPBR(size = 256) {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
@@ -638,10 +638,12 @@ export function Burger3D() {
   const [exploded, setExploded] = useState(false)
   const [failed, setFailed] = useState(false)
   const explodedRef = useRef(false)
+  const requestFrameRef = useRef<(() => void) | null>(null)
   const resetViewRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     explodedRef.current = exploded
+    requestFrameRef.current?.()
   }, [exploded])
 
   useEffect(() => {
@@ -662,17 +664,20 @@ export function Burger3D() {
     const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     let reducedMotion = reducedQuery.matches
     const isCoarse = window.matchMedia('(pointer: coarse)').matches
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.75 : 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.5 : 2))
     renderer.setSize(container.clientWidth || 360, container.clientHeight || 360, false)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 0.78
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate = true
     container.appendChild(renderer.domElement)
 
-    const onContextLost = (e: Event) => {
-      e.preventDefault()
+    let contextLost = false
+    const onContextLost = () => {
+      contextLost = true
       setFailed(true)
     }
     renderer.domElement.addEventListener('webglcontextlost', onContextLost)
@@ -701,22 +706,23 @@ export function Burger3D() {
     controls.dampingFactor = 0.08
     controls.enablePan = false
     controls.enableZoom = false
+    const removeCameraKeys = enableCameraKeys(container, controls)
     controls.minPolarAngle = Math.PI * 0.18
     controls.maxPolarAngle = Math.PI * 0.78
     controls.target.set(0, 0.15, 0)
     controls.update()
+    controls.saveState()
     // Override OrbitControls inline touchAction so mobile vertical scroll passes through
     renderer.domElement.style.touchAction = 'pan-y'
     const onMotionChange = (e: MediaQueryListEvent) => {
       reducedMotion = e.matches
       controls.enableDamping = !reducedMotion
+      requestFrameRef.current?.()
     }
     reducedQuery.addEventListener('change', onMotionChange)
 
     resetViewRef.current = () => {
-      camera.position.copy(defaultCam)
-      controls.target.set(0, 0.15, 0)
-      controls.update()
+      controls.reset()
       renderer.render(scene, camera)
     }
 
@@ -755,7 +761,7 @@ export function Burger3D() {
     const topBunPBR = makeBunPBR(true, texSize)
     const botBunPBR = makeBunPBR(false, texSize)
     const paneerPBR = makePaneerPBR(texSize)
-    const mayoPBR = makeMayoPBR()
+    const mayoPBR = makeMayoPBR(isCoarse ? 128 : 256)
     const tomatoPBR = makeTomatoPBR(texSize)
     const onionTex = makeOnionTexture()
     const lettucePBR = makeLettucePBR(texSize)
@@ -1033,7 +1039,7 @@ export function Burger3D() {
       metalness: 0.02,
     })
     const seeds = new THREE.InstancedMesh(seedGeo, seedMat, seedCount)
-    seeds.castShadow = true
+    seeds.castShadow = false
     const dummy = new THREE.Object3D()
     const seedColor = new THREE.Color()
     const rng = createRng(707)
@@ -1066,7 +1072,17 @@ export function Burger3D() {
     topLayer.add(seeds)
     disposables.push(topGeo, topMat, seedGeo, seedMat, seeds)
 
-    // Synchronous resize render avoids brief blank frames on viewport jumps
+    // Synchronous resize render avoids brief blank frames on viewport jumps (skip when offscreen)
+    let visible = false
+    let docVisible = !document.hidden
+    let rafId = 0
+    let lastTime = performance.now()
+    let elapsed = 0
+    let disposed = false
+    let inTick = false
+    let prevExpFactor = -1
+    let shadowDirty = true
+
     const ro = new ResizeObserver(() => {
       if (!container) return
       const w = Math.max(1, Math.round(container.clientWidth))
@@ -1074,40 +1090,38 @@ export function Burger3D() {
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h, false)
-      renderer.render(scene, camera)
+      if (visible && docVisible) renderer.render(scene, camera)
     })
     ro.observe(container)
 
-    let visible = false
-    let rafId = 0
-    let lastTime = performance.now()
-    let elapsed = 0
-    let disposed = false
-
     const tick = (now: number) => {
-      if (disposed || !visible) {
+      if (disposed || !visible || !docVisible) {
         rafId = 0
         return
       }
-      rafId = requestAnimationFrame(tick)
+      inTick = true
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000))
       lastTime = now
 
       elapsed += dt
       const expFactor = explodedRef.current ? 1 : 0
-      const lerpT = reducedMotion ? 1 : Math.min(1, dt * 8)
+      const lerpT = reducedMotion ? 1 : 1 - Math.exp(-8 * dt)
+      let layersMoving = false
       layers.forEach((layer) => {
         const targetY = layer.baseY + layer.explodeOffset * expFactor
-        layer.group.position.y += (targetY - layer.group.position.y) * lerpT
+        const delta = targetY - layer.group.position.y
+        if (Math.abs(delta) > 0.001) layersMoving = true
+        layer.group.position.y += delta * lerpT
       })
 
       const targetScale = expFactor ? 0.78 : 1
-      const scaleT = reducedMotion ? 1 : Math.min(1, dt * 7)
+      const scaleT = reducedMotion ? 1 : 1 - Math.exp(-7 * dt)
       const nextScale = root.scale.x + (targetScale - root.scale.x) * scaleT
       root.scale.setScalar(nextScale)
       const targetRootY = expFactor ? -0.14 : Math.sin(elapsed * 1.4) * 0.045
 
-      if (!reducedMotion && !dragging) {
+      const rotating = !reducedMotion && !dragging
+      if (rotating) {
         root.rotation.y += dt * 0.28
         root.position.y += (targetRootY - root.position.y) * scaleT
       } else {
@@ -1119,21 +1133,41 @@ export function Burger3D() {
         : expFactor ? 0.8 : 1 - Math.sin(elapsed * 1.4) * 0.03
       shadowMesh.scale.set(shadowScale, shadowScale, shadowScale)
 
+      if (shadowDirty || layersMoving || rotating || expFactor !== prevExpFactor) {
+        renderer.shadowMap.needsUpdate = true
+        shadowDirty = false
+        prevExpFactor = expFactor
+      }
+
       controls.update()
       renderer.render(scene, camera)
+      inTick = false
+      // Static dishes only need another frame after an interaction or resize.
+      rafId = reducedMotion ? 0 : requestAnimationFrame(tick)
     }
 
     const startLoop = () => {
-      if (!rafId && !disposed && visible) {
-        lastTime = performance.now()
-        rafId = requestAnimationFrame(tick)
-      }
+      if (inTick || rafId || disposed || !visible || !docVisible) return
+      lastTime = performance.now()
+      rafId = requestAnimationFrame(tick)
     }
 
+    const onVisibility = () => {
+      docVisible = !document.hidden
+      if (docVisible && visible) startLoop()
+      else if (rafId) {
+        cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    requestFrameRef.current = startLoop
+    controls.addEventListener('change', startLoop)
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries[0]?.isIntersecting ?? true
-        if (visible) startLoop()
+        if (visible && docVisible) startLoop()
         else if (rafId) {
           cancelAnimationFrame(rafId)
           rafId = 0
@@ -1144,26 +1178,34 @@ export function Burger3D() {
     io.observe(container)
 
     let dragging = false
-    controls.addEventListener('start', () => {
-      dragging = true
-    })
-    controls.addEventListener('end', () => {
-      dragging = false
-    })
+    const onDragStart = () => { dragging = true }
+    const onDragEnd = () => { dragging = false }
+    controls.addEventListener('start', onDragStart)
+    controls.addEventListener('end', onDragEnd)
 
     return () => {
       disposed = true
       if (rafId) cancelAnimationFrame(rafId)
       ro.disconnect()
       io.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
       reducedQuery.removeEventListener('change', onMotionChange)
+      controls.removeEventListener('change', startLoop)
+      controls.removeEventListener('start', onDragStart)
+      controls.removeEventListener('end', onDragEnd)
+      requestFrameRef.current = null
+      resetViewRef.current = null
+      removeCameraKeys()
       controls.dispose()
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
+      key.shadow.dispose()
+      key.dispose()
       disposables.forEach((d) => d.dispose())
       textures.forEach((t) => t.dispose())
       scene.environment = null
       envRT.dispose()
       pmrem.dispose()
+      if (!contextLost) renderer.forceContextLoss()
       renderer.dispose()
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement)
@@ -1190,7 +1232,8 @@ export function Burger3D() {
         ref={mountRef}
         className="burger-3d-canvas"
         role="img"
-        aria-label="Interactive 3D Spicy Paneer Burger. Drag to rotate 360 degrees."
+        tabIndex={0}
+        aria-label="Interactive 3D Spicy Paneer Burger. Drag or use the arrow keys to rotate."
       />
       <div className="burger-3d-controls">
         <span className="burger-3d-hint">Drag to spin 3D</span>

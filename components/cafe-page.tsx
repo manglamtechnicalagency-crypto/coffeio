@@ -1,7 +1,6 @@
 'use client'
 import Image from 'next/image'
-import dynamic from 'next/dynamic'
-import {useEffect, useRef, useState, type ReactNode} from 'react'
+import {useRef, useState} from 'react'
 import {ArrowUp, ArrowUpRight, ArrowDownRight, Phone, MapPin} from 'lucide-react'
 import {useGSAP} from '@gsap/react'
 import {gsap} from 'gsap'
@@ -11,55 +10,6 @@ import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs'
 import {Drinks} from './drinks'
 import {CafeQuiz} from './cafe-quiz'
 import {cafe,categories,pair,menuPrices,menuArtwork,priceSnapshot,swiggyCombos,type MenuCategoryId} from '@/lib/menu'
-
-const Burger3D = dynamic(
-  () => import('./burger-3d').then((m) => m.Burger3D),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="dish-image">
-        <Image src="/images/burger.webp" width={800} height={800} alt="A paneer burger in a sesame bun" />
-      </div>
-    ),
-  }
-)
-
-const Cheesecake3D = dynamic(
-  () => import('./cheesecake-3d').then((m) => m.Cheesecake3D),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="dish-image">
-        <Image src="/images/cake.webp" width={800} height={800} alt="A slice of cheesecake with a caramelised biscuit" />
-      </div>
-    ),
-  }
-)
-
-function Deferred3D({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || ready) return
-    if (typeof IntersectionObserver === 'undefined') {
-      queueMicrotask(() => setReady(true))
-      return
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setReady(true)
-          io.disconnect()
-        }
-      },
-      { rootMargin: '500px 0px' }
-    )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [ready])
-  return <div ref={ref} className="w-full flex justify-center">{ready ? children : fallback}</div>
-}
 
 gsap.registerPlugin(useGSAP,ScrollTrigger)
 
@@ -86,13 +36,18 @@ export function CafePage({visitNotes}: {visitNotes: React.ReactNode}) {
     const sections = root.querySelectorAll<HTMLElement>('main > section')
     if (header && stage && bites) {
       const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+      const setSolid = (on: boolean) => header.classList.toggle('solid', on)
       ScrollTrigger.create({
         trigger: bites,
         start: ()=> reducedQuery.matches
           ? 'top ' + (header.offsetHeight + 1)
           : 'top ' + Math.max(0, stage.offsetHeight - 1),
-        end:()=>ScrollTrigger.maxScroll(window)+1,
-        toggleClass:{targets:header,className:'solid'},
+        end: 'max',
+        onEnter: () => setSolid(true),
+        onLeave: () => setSolid(true),
+        onEnterBack: () => setSolid(true),
+        onLeaveBack: () => setSolid(false),
+        onRefresh: (self) => setSolid(self.scroll() >= self.start),
       })
     }
     sections.forEach(el=>{
@@ -112,24 +67,24 @@ export function CafePage({visitNotes}: {visitNotes: React.ReactNode}) {
           scrollTrigger: { trigger: root, start: 'top top', end: 'bottom bottom', scrub: 0.2 },
         })
       }
-      // Smooth section reveals (skip already-visible sections to avoid flash on hash loads)
-      const revealGroup = (triggerEl: Element | null, items: Element[], y = 30, stagger = 0.09) => {
+      // Smooth section reveals (snappy so fast jumps never briefly look blank)
+      const revealGroup = (triggerEl: Element | null, items: Element[], y = 18, stagger = 0.06) => {
         if (!triggerEl || items.length === 0) return
-        if (triggerEl.getBoundingClientRect().top < window.innerHeight * 0.85) return
+        if (triggerEl.getBoundingClientRect().top < window.innerHeight * 0.9) return
         gsap.from(items, {
           y,
           opacity: 0,
-          duration: 0.72,
+          duration: 0.45,
           stagger,
-          ease: 'power3.out',
+          ease: 'power2.out',
           clearProps: 'transform,opacity',
-          scrollTrigger: { trigger: triggerEl, start: 'top 84%', once: true },
+          scrollTrigger: { trigger: triggerEl, start: 'top 92%', once: true },
         })
       }
-      revealGroup(bites, Array.from(root.querySelectorAll('#bites-title, #bites .dish-3d')), 34, 0.11)
-      revealGroup(root.querySelector('#menu'), Array.from(root.querySelectorAll('#menu .menu-copy, #menu .menu-tabs')), 28, 0.12)
-      revealGroup(root.querySelector('#quiz'), Array.from(root.querySelectorAll('#quiz .quiz-intro, #quiz .quiz-card')), 28, 0.12)
-      revealGroup(root.querySelector('#visit'), Array.from(root.querySelectorAll('#visit .visit-copy > *')), 24, 0.08)
+      revealGroup(bites, Array.from(root.querySelectorAll('#bites-title, #bites .dish')), 20, 0.08)
+      revealGroup(root.querySelector('#menu'), Array.from(root.querySelectorAll('#menu .menu-copy, #menu .menu-tabs')), 18, 0.07)
+      revealGroup(root.querySelector('#quiz'), Array.from(root.querySelectorAll('#quiz .quiz-intro, #quiz .quiz-card')), 18, 0.07)
+      revealGroup(root.querySelector('#visit'), Array.from(root.querySelectorAll('#visit .visit-copy > *')), 16, 0.05)
 
       const table = root.querySelector<HTMLElement>('.table-photo')
       const tableImg = table?.querySelector('img')
@@ -140,7 +95,7 @@ export function CafePage({visitNotes}: {visitNotes: React.ReactNode}) {
     return ()=>mm.revert()
   },{scope:page})
   return <div ref={page}>
-    <a className="skip" href="#menu">Skip to menu</a>
+    <a className="skip" href="#menu" tabIndex={0}>Skip to menu</a>
     <header className="header">
       <div className="scroll-progress" aria-hidden="true"/>
       <Brand eager/>
@@ -157,22 +112,27 @@ export function CafePage({visitNotes}: {visitNotes: React.ReactNode}) {
       <section className="bites section-pad" id="bites" aria-labelledby="bites-title">
         <h2 id="bites-title">Something <em>to eat?</em></h2>
         <div className="pair">
-          {pair.map(d=> (
-            <div key={d.id} className="dish dish-3d">
-              <Deferred3D
-                fallback={
-                  <div className="dish-image">
-                    <Image src={'/images/'+d.id+'.webp'} width={640} height={640} alt={d.alt} loading="lazy" decoding="async" />
+          {pair.map((d)=> {
+            const categoryLabel = categories.find(c => c.id === d.category)?.name ?? d.category
+            return (
+              <article key={d.id} className="dish">
+                <a href="#menu" className="dish-card" onClick={()=>setTab(d.category)}>
+                  <div className={`dish-stage dish-stage--${d.id}`}>
+                    <Image src={`/images/${d.id}.webp`} width={640} height={640} alt={d.alt} loading="lazy" decoding="async" sizes="(max-width: 759px) 84vw, (max-width: 1280px) 42vw, 460px" />
                   </div>
-                }
-              >
-                {d.id==='burger' ? <Burger3D/> : <Cheesecake3D/>}
-              </Deferred3D>
-              <a href="#menu" className="dish-link" onClick={()=>setTab(d.category)}>
-                <h3>{d.name} <ArrowDownRight size={24} aria-hidden/></h3>
-              </a>
-            </div>
-          ))}
+                  <div className="dish-caption">
+                    <div className="dish-meta">
+                      <span className="dish-category">{categoryLabel}</span>
+                      <h3>{d.name}</h3>
+                    </div>
+                    <span className="dish-arrow" aria-hidden="true">
+                      <ArrowDownRight size={20} strokeWidth={2.2}/>
+                    </span>
+                  </div>
+                </a>
+              </article>
+            )
+          })}
         </div>
       </section>
       <section id="menu" aria-labelledby="menu-title" tabIndex={-1} className="menu section-pad">
@@ -183,7 +143,10 @@ export function CafePage({visitNotes}: {visitNotes: React.ReactNode}) {
         </div>
         <Tabs value={tab} onValueChange={value => {
           const category = categories.find(c => c.id === value)
-          if (category) setTab(category.id)
+          if (category) {
+            setTab(category.id)
+            requestAnimationFrame(() => ScrollTrigger.refresh())
+          }
         }} className="menu-tabs">
           <TabsList aria-label="Menu categories">
             {categories.map(c=><TabsTrigger value={c.id} key={c.id}>{c.name}</TabsTrigger>)}
