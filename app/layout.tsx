@@ -53,7 +53,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: "document.documentElement.classList.replace('no-js','js')",
+            __html:
+              "(function(){var r=document.documentElement;r.classList.replace('no-js','js');var h=location.hash;var rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(rm||(h&&h!=='#drinks')){r.classList.add('skip-loader')}else{r.classList.add('is-loading')}})()",
           }}
         />
       </head>

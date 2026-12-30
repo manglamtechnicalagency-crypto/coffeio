@@ -1,4 +1,4 @@
-import type {RefObject} from 'react'
+import {useEffect, useRef, type RefObject} from 'react'
 import {useGSAP} from '@gsap/react'
 import {gsap} from 'gsap'
 import {ScrollTrigger} from 'gsap/ScrollTrigger'
@@ -124,7 +124,17 @@ function ingredients(tl:Timeline) {
 export function useDrinkMotion(
   track:RefObject<HTMLElement|null>, select:(index:number)=>void,
   announce:(name:string)=>void, setReduced:(value:boolean)=>void,
+  ready = true,
 ) {
+  const readyRef = useRef(ready)
+  const syncOnReadyRef = useRef<(() => void) | null>(null)
+  const killEntranceRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    readyRef.current = ready
+    if (ready) syncOnReadyRef.current?.()
+  }, [ready])
+
   useGSAP(()=>{
     const root = track.current
     const stage = root?.querySelector<HTMLElement>('.stage')
@@ -139,12 +149,6 @@ export function useDrinkMotion(
       setReduced(false)
       let active = -1
       let settled = -1
-      let entranceTweens: gsap.core.Tween[] = []
-      function killEntrance() {
-        if (entranceTweens.length === 0) return
-        entranceTweens.forEach(tw => tw.progress(1).kill())
-        entranceTweens = []
-      }
       function syncProgress(progress: number) {
         const index = stops.reduce((best,stop,i)=>
           Math.abs(stop.at-progress)<Math.abs(stops[best].at-progress)?i:best,0)
@@ -153,26 +157,19 @@ export function useDrinkMotion(
           select(index)
         }
         const [from,to]=stops[index].hold
-        if(index!==settled && progress>=from-.008 && progress<=to+.008) {
+        if(readyRef.current && index!==settled && progress>=from-.008 && progress<=to+.008) {
           settled=index
           announce(stops[index].title)
         }
       }
-      // Gentle hero settle-in on initial arrival (killed immediately if user starts scrolling)
-      if (window.scrollY < 40) {
-        entranceTweens = [
-          gsap.from('.brew-title span', { y: 18, duration: 0.72, ease: 'power3.out', overwrite: 'auto' }),
-          gsap.from('.brew-art', { y: 20, scale: 0.96, duration: 0.85, delay: 0.06, ease: 'power3.out', clearProps: 'transform' }),
-          gsap.from('.lineup button', { x: 18, duration: 0.58, stagger: 0.07, delay: 0.12, ease: 'power3.out', clearProps: 'transform' }),
-        ]
-      }
       const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{
         trigger:root, start:'top top', end:()=>'+='+Math.max(0, root.offsetHeight-stage.offsetHeight),
         scrub:.22,
-        onUpdate: (self) => { if (self.progress > 0.005) killEntrance() },
+        onUpdate: (self) => { if (self.progress > 0.005) killEntranceRef.current?.() },
         onRefresh: () => syncProgress(tl.progress()),
       }})
       tl.eventCallback('onUpdate', () => syncProgress(tl.progress()))
+      syncOnReadyRef.current = () => syncProgress(tl.progress())
       brew(tl,root)
       drinks(tl,root)
       ingredients(tl)
@@ -201,8 +198,40 @@ export function useDrinkMotion(
       // Both heights use svh. A global refresh after image decode can cancel
       // native smooth scrolling if the visitor has already chosen a drink.
       window.addEventListener('resize', onResize)
-      return ()=>window.removeEventListener('resize', onResize)
+      return ()=>{
+        syncOnReadyRef.current = null
+        window.removeEventListener('resize', onResize)
+      }
     })
     return ()=>media.revert()
   },{scope:track})
+
+  useGSAP(()=>{
+    if (!ready) return
+    const root = track.current
+    if (!root) return
+    const media = gsap.matchMedia()
+    media.add('(prefers-reduced-motion: no-preference)',()=>{
+      let entranceTweens: gsap.core.Tween[] = []
+      const killEntrance = () => {
+        if (entranceTweens.length === 0) return
+        entranceTweens.forEach(tw => tw.progress(1).kill())
+        entranceTweens = []
+      }
+      killEntranceRef.current = killEntrance
+      // Gentle hero settle-in once loading curtain clears (killed immediately if user scrolls)
+      if (window.scrollY < 40) {
+        entranceTweens = [
+          gsap.from('.brew-title span', { y: 18, duration: 0.72, ease: 'power3.out', overwrite: 'auto' }),
+          gsap.from('.brew-art', { y: 20, scale: 0.96, duration: 0.85, delay: 0.06, ease: 'power3.out', clearProps: 'transform' }),
+          gsap.from('.lineup button', { x: 18, duration: 0.58, stagger: 0.07, delay: 0.12, ease: 'power3.out', clearProps: 'transform' }),
+        ]
+      }
+      return ()=>{
+        killEntrance()
+        killEntranceRef.current = null
+      }
+    })
+    return ()=>media.revert()
+  },{dependencies:[ready],scope:track})
 }

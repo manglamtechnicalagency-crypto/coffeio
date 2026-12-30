@@ -15,13 +15,13 @@ function InkArrow() {
   </svg>
 }
 
-export const Drinks = memo(function Drinks() {
+export const Drinks = memo(function Drinks({ready = true}: {ready?: boolean}) {
   const track = useRef<HTMLElement>(null)
   const pendingRef = useRef<{index: number; until: number} | null>(null)
   const [current, setCurrent] = useState(0)
   const [announcement, announce] = useState('')
   const [reduced, setReduced] = useState(false)
-  useDrinkMotion(track, setCurrent, announce, setReduced)
+  useDrinkMotion(track, setCurrent, announce, setReduced, ready)
   const first = reduced ? 1 : 0
   const last = stops.length-1
 

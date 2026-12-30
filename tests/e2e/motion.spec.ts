@@ -1,5 +1,29 @@
 import { test, expect } from '../pages/cafe'
 
+test('intro loader holds scroll briefly before releasing scroll-based brew', async ({ cafe, page, browserName }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  const loader = page.getByRole('dialog', { name: 'Loading Coffeio' })
+  await expect(loader).toBeVisible()
+  await expect(page.locator('html')).toHaveClass(/\bis-loading\b/)
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden')
+  const stillLoading = await page.evaluate(() => document.documentElement.classList.contains('is-loading'))
+  if (stillLoading) {
+    if (browserName !== 'webkit') {
+      await page.mouse.wheel(0, 600)
+      const afterWheelLoading = await page.evaluate(() => document.documentElement.classList.contains('is-loading'))
+      if (afterWheelLoading) expect(await page.evaluate(() => scrollY)).toBe(0)
+    } else {
+      await page.evaluate(() => window.scrollBy(0, 600))
+    }
+  }
+  await expect(loader).toBeHidden({ timeout: 6000 })
+  await expect(page.locator('html')).not.toHaveClass(/\bis-loading\b/)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await cafe.settled('Brew')
+  await cafe.scrollTo(0.33)
+  await cafe.settled('Iced Latte')
+})
+
 test('scroll through all drinks and reverse both handoffs', async ({ cafe }) => {
   await cafe.open()
   await cafe.settled('Brew')
